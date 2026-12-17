@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.IO;
+using System.Text.Json;
 using WookJavis.Core;
 using WookJavis.Windows;
 
@@ -39,6 +40,49 @@ internal static class Program
         throw new InvalidOperationException("A test window failed to open.");
     }
 
+    private static async Task CheckSkill(string appPath, WindowsDesktop desktop, WindowKey target)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"요청 & preview {Guid.NewGuid():N}.wook.json");
+        try
+        {
+            await File.WriteAllTextAsync(path, """{"version":1,"window":"Wook Javis fixture","action":"fill","target":"이름","text":"부산"}""");
+            var launch = new ProcessStartInfo("node")
+            {
+                UseShellExecute = false, RedirectStandardOutput = true,
+                ArgumentList = { "skills/wook-javis/scripts/wook-javis.mjs", "preview", path }
+            };
+            launch.Environment["WOOK_JAVIS_EXE"] = Path.GetFullPath(appPath);
+            using var helper = Process.Start(launch)!;
+            var output = await helper.StandardOutput.ReadToEndAsync();
+            await helper.WaitForExitAsync();
+            if (helper.ExitCode != 0) throw new Exception("Skill launcher failed.");
+            using var result = JsonDocument.Parse(output);
+            using var app = Process.GetProcessById(result.RootElement.GetProperty("pid").GetInt32());
+            try
+            {
+                var main = await WaitForWindow(app);
+                var root = AutomationElement.FromHandle(main.Handle);
+                AutomationElement? Find(string id) => root.FindFirst(TreeScope.Descendants,
+                    new PropertyCondition(AutomationElement.AutomationIdProperty, id));
+                for (var i = 0; i < 50; i++)
+                {
+                    await Task.Delay(200);
+                    if (Find("Detail")?.Current.Name.Contains("부산") != true ||
+                        Find("Confirm")?.Current.IsOffscreen != false) continue;
+                    await Task.Delay(500);
+                    var actual = desktop.Read(target);
+                    if (!actual.Items.Any(x => x.Role == Role.Field && x.Name == "이름" && x.Value == "서울")
+                        || !actual.Summary.Contains("완료 서울 1")) throw new Exception("Unexpected change before approval.");
+                    Console.WriteLine("Skill launched the Windows preview. No click or text change before approval.");
+                    return;
+                }
+                throw new Exception("Missing skill preview. " + Find("Detail")?.Current.Name);
+            }
+            finally { if (!app.HasExited) app.Kill(); }
+        }
+        finally { File.Delete(path); }
+    }
+
     private static async Task<int> ExerciseAsync(string appPath)
     {
         using var fixture = Process.Start(Environment.ProcessPath!, "--fixture")!;
@@ -66,10 +110,13 @@ internal static class Program
                 await Task.Delay(750);
                 var root = AutomationElement.FromHandle(main.Handle);
                 var control = root.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.AutomationIdProperty, "Preview"));
-                if (control == null) throw new Exception("Preview button is missing.");
-                Console.WriteLine("Published app opened with the Preview button.");
+                if (control == null || root.FindFirst(TreeScope.Descendants,
+                    new PropertyCondition(AutomationElement.AutomationIdProperty, "Import")) == null)
+                    throw new Exception("Preview or Import button is missing.");
+                Console.WriteLine("Published app opened with the Preview and Import buttons.");
             }
             finally { if (!app.HasExited) app.Kill(); }
+            await CheckSkill(appPath, desktop, target);
             return 0;
         }
         finally { if (!fixture.HasExited) fixture.Kill(); }

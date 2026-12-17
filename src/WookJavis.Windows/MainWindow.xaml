@@ -19,14 +19,18 @@
         <TextBlock Text="대상 창" FontWeight="SemiBold" Margin="0,0,0,7"/>
         <DockPanel>
           <Button Content="새로 고침" Click="Refresh" DockPanel.Dock="Right" Margin="9,0,0,0"/>
+          <Button x:Name="Import" Content="요청 열기" Click="OpenRequest" DockPanel.Dock="Right" Margin="9,0,0,0"
+                  ToolTip="AI가 만든 .wook.json 파일을 이 PC에서 미리 봅니다."/>
           <ComboBox x:Name="Target" SelectionChanged="Changed" AutomationProperties.Name="대상 창" MaxDropDownHeight="275"/>
         </DockPanel>
         <TextBlock Text="명령 해석" FontWeight="SemiBold" Margin="0,16,0,7"/>
         <ComboBox x:Name="Engine" SelectionChanged="EngineChanged" AutomationProperties.Name="명령 해석">
-          <ComboBoxItem Content="기본 명령   ·   이 PC에서 처리"/>
-          <ComboBoxItem Content="Ollama   ·   자연어 명령"/>
-          <ComboBoxItem Content="vLLM   ·   자연어 명령"/>
-          <ComboBoxItem Content="Freefall   ·   화면 질문 전용"/>
+          <ComboBoxItem x:Name="Local" Content="기본 명령   ·   이 PC에서 처리"/>
+          <ComboBoxItem x:Name="Ollama" Content="Ollama   ·   로컬 모델"/>
+          <ComboBoxItem x:Name="Vllm" Content="vLLM   ·   직접 운영하는 서버"/>
+          <ComboBoxItem x:Name="OpenAI" Content="OpenAI GPT   ·   클라우드 API"/>
+          <ComboBoxItem x:Name="Anthropic" Content="Anthropic Claude   ·   클라우드 API"/>
+          <ComboBoxItem x:Name="Freefall" Content="Freefall   ·   화면 질문 전용"/>
         </ComboBox>
         <StackPanel x:Name="ServerSettings" Visibility="Collapsed" Margin="0,9,0,0">
           <TextBlock Style="{StaticResource Caption}" Text="API 주소와 모델 이름"/>

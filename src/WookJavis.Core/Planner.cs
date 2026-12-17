@@ -16,9 +16,25 @@ public static class Planner
 
     private static string Key(string text) => string.Concat(text.Where(c => !char.IsWhiteSpace(c))).ToLowerInvariant();
 
+    internal static bool HasMultipleSteps(string instruction)
+    {
+        var timeout = TimeSpan.FromMilliseconds(100);
+        string unquoted = Regex.Replace(instruction, "\"[^\"]*\"|“[^”]*”", "", RegexOptions.None, timeout);
+        return Regex.IsMatch(Key(unquoted),
+            @"(?:입력하고|넣고|누르고|클릭하고|채우고|눌러서|(?:입력한|누른|클릭한|넣은)(?:뒤|후|다음)|그리고|그다음).*(?:입력|넣어|눌러|누르|클릭|채워)",
+            RegexOptions.None, timeout);
+    }
+
     public static Plan Local(string instruction, Snapshot view)
     {
         if (!ValidText(instruction)) throw new InvalidOperationException("명령은 한 줄로 입력하세요. 최대 500자입니다.");
+        if (HasMultipleSteps(instruction)) throw new InvalidOperationException("한 번에 한 동작만 요청하세요.");
+        return MatchLocal(instruction, view)
+            ?? throw new InvalidOperationException("항목 이름과 명령을 확인하세요. 예를 들어 ‘7 눌러 줘’, ‘이름 칸에 서울 입력’, ‘화면 읽어 줘’처럼 말해 보세요.");
+    }
+
+    internal static Plan? MatchLocal(string instruction, Snapshot view)
+    {
         string text = instruction.Trim().TrimEnd('.', '!', '?', '。').Trim();
         string key = Key(text);
         if (key is "화면읽어줘" or "화면읽기" or "화면읽어주세요" or "화면을읽어줘" or "화면을읽어주세요")
@@ -34,6 +50,7 @@ public static class Planner
         if (write.Success)
         {
             var field = Unique(view, Role.Field, Key(write.Groups[1].Value));
+            if (field == null) return null;
             string value = write.Groups[2].Value.Trim();
             if (value.Length >= 2 && (value[0], value[^1]) is ('"', '"') or ('“', '”')) value = value[1..^1];
             if (!ValidText(value)) throw new InvalidOperationException("입력할 내용을 확인하세요.");
@@ -46,18 +63,16 @@ public static class Planner
             string name = press.Groups[1].Value;
             if (Numbers.TryGetValue(name, out var digit)) name = digit;
             if (name == "0" && !view.Items.Any(i => i.Role == Role.Button && i.Name == "0")) name = "공";
-            return Plan.ForButton(Unique(view, Role.Button, name));
+            if (Unique(view, Role.Button, name) is { } button) return Plan.ForButton(button);
         }
-        throw new InvalidOperationException("한 번에 한 동작을 요청하세요. 예를 들어 ‘7 눌러 줘’, ‘이름 칸에 서울 입력’, ‘화면 읽어 줘’처럼 말해 보세요.");
+        return null;
     }
 
-    private static Item Unique(Snapshot view, Role type, string name)
+    private static Item? Unique(Snapshot view, Role type, string name)
     {
         var candidates = view.Items.Where(x => x.Role == type && Key(x.Name) == name).ToArray();
-        if (candidates.Length != 1)
-            throw new InvalidOperationException(candidates.Length == 0
-                ? "일치하는 항목이 없습니다. 대상 창에서 항목의 정확한 이름을 확인하세요."
-                : "같은 이름의 항목이 여러 개입니다. 하나만 보이도록 대상 창을 조정하세요.");
-        return candidates[0];
+        if (candidates.Length > 1)
+            throw new InvalidOperationException("같은 이름의 항목이 여러 개입니다. 하나만 보이도록 대상 창을 조정하세요.");
+        return candidates.SingleOrDefault();
     }
 }

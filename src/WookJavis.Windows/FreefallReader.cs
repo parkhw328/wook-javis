@@ -24,6 +24,8 @@ internal static class FreefallReader
             CreateNoWindow = true, WorkingDirectory = Path.GetDirectoryName(path)!
         };
         info.Environment.Remove("WOOK_API_KEY");
+        info.Environment.Remove("OPENAI_API_KEY");
+        info.Environment.Remove("ANTHROPIC_API_KEY");
         foreach (var arg in new[] { "--private", window.Executable, "--mode", "dry-run", "--seconds", "40",
             "--text", "화면을 보고 다음 질문에 say 명령 한 줄로만 답해 주세요. 조작은 금지합니다. " + question })
             info.ArgumentList.Add(arg);

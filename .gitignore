@@ -10,6 +10,8 @@
 .env
 .env.*
 artifacts/
+*.wook.json
+!skills/wook-javis/examples/*.wook.json
 # Local feasibility study
 /windows-feasibility.pdf
 /windows-test-results.csv

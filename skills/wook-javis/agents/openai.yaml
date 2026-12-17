@@ -1,0 +1,4 @@
+interface:
+  display_name: "Wook Javis"
+  short_description: "Prepare one Windows action for review in Wook Javis"
+  default_prompt: "Use $wook-javis to preview pressing 7 in the 계산기 window."

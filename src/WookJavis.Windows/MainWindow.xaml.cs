@@ -35,11 +35,14 @@ public partial class MainWindow : Window
         };
     }
 
-    private void OnLoaded(object sender, RoutedEventArgs e)
+    private async void OnLoaded(object sender, RoutedEventArgs e)
     {
-        Engine.SelectedIndex = 0;
+        Engine.SelectedItem = Local;
         Refresh(sender, e);
         Ready();
+        var args = Environment.GetCommandLineArgs().Skip(1).ToArray();
+        if (args is ["--request", var path]) await PreviewRequestAsync(path);
+        else if (args.Length != 0) Reset("지원하는 실행 옵션은 --request <파일.wook.json>입니다.");
     }
 
     private void Ready()
@@ -55,27 +58,74 @@ public partial class MainWindow : Window
     private void Refresh(object sender, RoutedEventArgs e)
     {
         var selected = Target.SelectedItem;
-        Target.ItemsSource = WindowsDesktop.Windows();
+        Target.ItemsSource = AvailableWindows();
         Target.SelectedItem = selected;
         Reset(Target.SelectedItem == null ? "조작할 창을 선택하세요. 최소화된 창은 목록에서 빠집니다." : "대상 창을 확인하세요.");
     }
 
+    private static WindowKey[] AvailableWindows() => WindowsDesktop.Windows()
+        .Where(w => !w.Executable.Equals("WookJavis", StringComparison.OrdinalIgnoreCase)).ToArray();
+
+    private async void OpenRequest(object sender, RoutedEventArgs e)
+    {
+        var picker = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "AI 요청 미리보기", Filter = "Wook Javis 요청 (*.wook.json)|*.wook.json"
+        };
+        if (picker.ShowDialog(this) == true) await PreviewRequestAsync(picker.FileName);
+    }
+
+    private Task PreviewRequestAsync(string path) => Busy(async token =>
+    {
+        // Imported files always stay on the local path, even after a cloud model was selected.
+        Engine.SelectedItem = Local;
+        Command.Clear();
+        Target.SelectedItem = null;
+        var fullPath = Path.GetFullPath(path);
+        if (fullPath.StartsWith(@"\\") || fullPath.AsSpan(2).Contains(':')
+            || !fullPath.EndsWith(".wook.json", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("이 PC에 저장한 .wook.json 파일을 선택하세요.");
+        var buffer = new byte[SkillRequest.ByteLimit + 1];
+        int count;
+        await using (var stream = File.OpenRead(fullPath))
+            count = await stream.ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, cancellationToken: token);
+        var request = SkillRequest.Parse(buffer.AsMemory(0, count));
+        var windows = AvailableWindows();
+        Target.ItemsSource = windows;
+        var window = request.Resolve(windows);
+        Target.SelectedItem = window;
+        ShowStatus("AI 요청 확인", "이 PC에서 대상 창과 항목을 확인하고 있습니다.");
+        var screen = await Task.Run(() => desktop.Read(window), token).WaitAsync(token);
+        token.ThrowIfCancellationRequested();
+        Present(screen, request.Preview(screen), "AI 요청 미리보기");
+    });
+
     private void EngineChanged(object sender, RoutedEventArgs e)
     {
-        var index = Engine.SelectedIndex;
-        ServerSettings.Visibility = index is 1 or 2 ? Visibility.Visible : Visibility.Collapsed;
-        if (index is 1 or 2)
+        var engine = Engine.SelectedItem;
+        bool cloud = engine == OpenAI || engine == Anthropic;
+        ServerSettings.Visibility = cloud || engine == Ollama || engine == Vllm ? Visibility.Visible : Visibility.Collapsed;
+        Address.IsReadOnly = cloud;
+        if (cloud)
         {
-            string prefix = index == 1 ? "WOOK_OLLAMA" : "WOOK_VLLM";
-            Address.Text = Environment.GetEnvironmentVariable(prefix + "_URL") ??
-                (index == 1 ? "http://127.0.0.1:11434/v1" : "http://127.0.0.1:8000/v1");
-            Model.Text = Environment.GetEnvironmentVariable(prefix + "_MODEL") ??
-                (index == 1 ? "qwen3.5:4b" : "Qwen/Qwen3.5-4B");
+            Address.Text = engine == OpenAI ? ChatPlanner.OpenAIUrl : ChatPlanner.AnthropicUrl;
+            Model.Text = engine == OpenAI
+                ? Environment.GetEnvironmentVariable("WOOK_OPENAI_MODEL") ?? "gpt-5-mini"
+                : Environment.GetEnvironmentVariable("WOOK_ANTHROPIC_MODEL") ?? "claude-haiku-5-5";
         }
-        Disclosure.Text = index switch
+        else if (engine == Ollama || engine == Vllm)
         {
-            0 => "선택한 창의 접근성 정보를 이 PC에서만 읽습니다.",
-            3 => "미리보기 시 대상 앱의 화면과 질문을 Freefall 서버에 보냅니다. 앱 단위로 공유됩니다.",
+            string prefix = engine == Ollama ? "WOOK_OLLAMA" : "WOOK_VLLM";
+            Address.Text = Environment.GetEnvironmentVariable(prefix + "_URL") ??
+                (engine == Ollama ? "http://127.0.0.1:11434/v1" : "http://127.0.0.1:8000/v1");
+            Model.Text = Environment.GetEnvironmentVariable(prefix + "_MODEL") ??
+                (engine == Ollama ? "qwen3.5:4b" : "Qwen/Qwen3.5-4B");
+        }
+        Disclosure.Text = engine switch
+        {
+            _ when engine == Local => "선택한 창의 접근성 정보를 이 PC에서만 읽습니다.",
+            _ when engine == Freefall => "미리보기 시 대상 앱의 화면과 질문을 Freefall 서버에 보냅니다. 앱 단위로 공유됩니다.",
+            _ when cloud => $"미리보기 시 명령과 창의 항목 이름·문구를 {(engine == OpenAI ? "OpenAI" : "Anthropic")}에 보냅니다. API 요금이 발생할 수 있습니다.",
             _ => "미리보기 시 명령과 창에 보이는 항목 이름·문구를 위 서버로 보냅니다. 주소와 내용을 확인하세요."
         };
         Changed(sender, e);
@@ -126,6 +176,7 @@ public partial class MainWindow : Window
                 HttpRequestException http when http.StatusCode.HasValue => $"서버 응답 오류 ({(int)http.StatusCode})입니다. 주소와 모델을 확인하세요.",
                 HttpRequestException => "서버에 연결하지 못했습니다. 주소와 네트워크를 확인하세요.",
                 InvalidOperationException or InvalidDataException => ex.Message,
+                IOException or UnauthorizedAccessException => "파일을 열 수 없습니다. 경로와 읽기 권한을 확인하세요.",
                 System.Text.Json.JsonException or KeyNotFoundException or IndexOutOfRangeException => "모델 응답 형식이 올바르지 않습니다.",
                 System.Windows.Automation.ElementNotAvailableException => "창의 항목이 바뀌었습니다. 다시 미리 보세요.",
                 DllNotFoundException or TypeInitializationException => "Whisper 구성 요소와 Visual C++ 재배포 패키지를 확인하세요.",
@@ -210,11 +261,11 @@ public partial class MainWindow : Window
         if (Target.SelectedItem is not WindowKey window) { Reset("대상 창을 먼저 선택하세요."); return; }
         var instruction = Command.Text.Trim();
         if (!Planner.ValidText(instruction)) { Reset("한 줄로 명령을 입력하세요."); return; }
-        var engine = Engine.SelectedIndex;
+        var engine = Engine.SelectedItem;
         await Busy(async token =>
         {
             ShowStatus("미리보기 준비", "선택한 창을 읽고 있습니다. Esc로 취소할 수 있습니다.");
-            if (engine == 3)
+            if (engine == Freefall)
             {
                 var answer = await Task.Run(() => FreefallReader.AskAsync(window, instruction, token), token);
                 token.ThrowIfCancellationRequested();
@@ -224,17 +275,23 @@ public partial class MainWindow : Window
 
             var screen = await Task.Run(() => desktop.Read(window), token).WaitAsync(token);
             if (screen.Items.Count == 0) throw new InvalidOperationException("이 창에서 읽을 수 있는 항목이 없습니다.");
-            var plan = engine == 0 ? Planner.Local(instruction, screen)
-                : await new ChatPlanner(chat).AskAsync(Address.Text, Model.Text,
-                    Environment.GetEnvironmentVariable("WOOK_API_KEY"), instruction, screen, token);
+            var provider = engine == OpenAI ? ChatProvider.OpenAI :
+                engine == Anthropic ? ChatProvider.Anthropic : ChatProvider.Compatible;
+            var plan = engine == Local ? Planner.Local(instruction, screen)
+                : await new ChatPlanner(chat).AskAsync(provider, Address.Text, Model.Text, instruction, screen, token);
             token.ThrowIfCancellationRequested();
-            if (plan.Target == null) { ShowStatus("답변", plan.Message); return; }
-            pending = new Approval(screen, plan);
-            ShowStatus("동작 미리보기", $"{window}\n{plan.Message}");
-            Review.Visibility = Visibility.Visible;
-            expiry.Start();
-            Review.BringIntoView();
+            Present(screen, plan, "동작 미리보기");
         });
+    }
+
+    private void Present(Snapshot screen, Plan plan, string title)
+    {
+        if (plan.Target == null) { ShowStatus("답변", plan.Message); return; }
+        pending = new Approval(screen, plan);
+        ShowStatus(title, $"{screen.Window}\n{plan.Message}");
+        Review.Visibility = Visibility.Visible;
+        expiry.Start();
+        Review.BringIntoView();
     }
 
     private async void Apply(object sender, RoutedEventArgs e)
