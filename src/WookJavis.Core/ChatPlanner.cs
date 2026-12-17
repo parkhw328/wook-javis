@@ -6,7 +6,7 @@ using System.Text.Unicode;
 
 namespace WookJavis.Core;
 
-public enum ChatProvider { Compatible, OpenAI, Anthropic }
+public enum ChatProvider { Compatible, Ollama, OpenAI, Anthropic }
 
 public sealed class ChatPlanner(HttpClient client, Func<string, string?>? getVariable = null)
 {
@@ -66,11 +66,11 @@ public sealed class ChatPlanner(HttpClient client, Func<string, string?>? getVar
         {
             ChatProvider.OpenAI => (new Uri(OpenAIUrl), "OPENAI_API_KEY"),
             ChatProvider.Anthropic => (new Uri(AnthropicUrl), "ANTHROPIC_API_KEY"),
-            ChatProvider.Compatible => (Endpoint(address), "WOOK_API_KEY"),
+            ChatProvider.Compatible or ChatProvider.Ollama => (Endpoint(address), "WOOK_API_KEY"),
             _ => throw new ArgumentOutOfRangeException(nameof(provider))
         };
         var key = variable(keyName)?.Trim();
-        if (provider != ChatProvider.Compatible && string.IsNullOrEmpty(key))
+        if (provider is ChatProvider.OpenAI or ChatProvider.Anthropic && string.IsNullOrEmpty(key))
             throw new InvalidOperationException($"{keyName} 환경 변수를 설정하고 앱을 다시 실행하세요.");
 
         var request = new HttpRequestMessage(HttpMethod.Post, uri);
@@ -95,24 +95,32 @@ public sealed class ChatPlanner(HttpClient client, Func<string, string?>? getVar
             return request;
         }
         if (!string.IsNullOrEmpty(key)) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
-        request.Content = provider == ChatProvider.OpenAI ? JsonContent.Create(new
+        if (provider == ChatProvider.OpenAI)
         {
-            model, instructions = system, input, store = false, max_output_tokens = 2048,
-            text = new { format = new { type = "json_object" } }
-        }) : JsonContent.Create(new
+            request.Content = JsonContent.Create(new
+            {
+                model, instructions = system, input, store = false, max_output_tokens = 2048,
+                text = new { format = new { type = "json_object" } }
+            });
+            return request;
+        }
+        var payload = new Dictionary<string, object>
         {
-            model,
-            messages = new[] { new { role = "system", content = system }, new { role = "user", content = input } },
-            temperature = 0, max_tokens = 512, stream = false,
-            response_format = new { type = "json_object" }
-        });
+            ["model"] = model,
+            ["messages"] = new[] { new { role = "system", content = system }, new { role = "user", content = input } },
+            ["temperature"] = 0, ["max_tokens"] = 512, ["stream"] = false,
+            ["response_format"] = new { type = "json_object" }
+        };
+        // Without this, Qwen can spend the entire response budget thinking before returning JSON.
+        if (provider == ChatProvider.Ollama) payload["reasoning_effort"] = "none";
+        request.Content = JsonContent.Create(payload);
         return request;
     }
 
     private static string Extract(ChatProvider provider, JsonElement response)
     {
         const string error = "모델이 단일 답변을 완료하지 못했습니다. 요청과 모델 설정을 확인하세요.";
-        if (provider == ChatProvider.Compatible)
+        if (provider is ChatProvider.Compatible or ChatProvider.Ollama)
         {
             var choices = response.GetProperty("choices");
             if (choices.GetArrayLength() != 1 || (choices[0].TryGetProperty("finish_reason", out var reason)

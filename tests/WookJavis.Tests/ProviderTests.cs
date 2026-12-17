@@ -23,6 +23,7 @@ public class ProviderTests
 
     [Theory]
     [InlineData(ChatProvider.Compatible, "WOOK_API_KEY", Address + "/chat/completions")]
+    [InlineData(ChatProvider.Ollama, "WOOK_API_KEY", Address + "/chat/completions")]
     [InlineData(ChatProvider.OpenAI, "OPENAI_API_KEY", "https://api.openai.com/v1/responses")]
     [InlineData(ChatProvider.Anthropic, "ANTHROPIC_API_KEY", "https://api.anthropic.com/v1/messages")]
     public async Task EndpointsCredentialsAndPayloads(ChatProvider provider, string keyName, string url)
@@ -38,6 +39,9 @@ public class ProviderTests
             using var body = JsonDocument.Parse(raw);
             var root = body.RootElement;
             Assert.Equal("my-model", root.GetProperty("model").GetString());
+            if (provider == ChatProvider.Ollama)
+                Assert.Equal("none", root.GetProperty("reasoning_effort").GetString());
+            else Assert.False(root.TryGetProperty("reasoning_effort", out _));
             if (provider == ChatProvider.Anthropic)
             {
                 Assert.Null(request.Headers.Authorization);

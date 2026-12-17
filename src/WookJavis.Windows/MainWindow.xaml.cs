@@ -276,7 +276,8 @@ public partial class MainWindow : Window
             var screen = await Task.Run(() => desktop.Read(window), token).WaitAsync(token);
             if (screen.Items.Count == 0) throw new InvalidOperationException("이 창에서 읽을 수 있는 항목이 없습니다.");
             var provider = engine == OpenAI ? ChatProvider.OpenAI :
-                engine == Anthropic ? ChatProvider.Anthropic : ChatProvider.Compatible;
+                engine == Anthropic ? ChatProvider.Anthropic :
+                engine == Ollama ? ChatProvider.Ollama : ChatProvider.Compatible;
             var plan = engine == Local ? Planner.Local(instruction, screen)
                 : await new ChatPlanner(chat).AskAsync(provider, Address.Text, Model.Text, instruction, screen, token);
             token.ThrowIfCancellationRequested();

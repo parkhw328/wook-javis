@@ -146,7 +146,9 @@ Whisper는 모든 모드에서 로컬 CPU로 실행합니다. 위 네 모델에�
 ollama pull qwen3.5:4b
 ```
 
-앱의 **명령 해석**에서 **Ollama**를 선택합니다. 기본 주소는 `http://127.0.0.1:11434/v1`, 모델은 `qwen3.5:4b`입니다. 다른 모델을 쓰면 `ollama list`에서 이름을 확인해 바꿉니다.
+앱의 **명령 해석**에서 **Ollama**를 선택합니다. 기본 주소는 `http://127.0.0.1:11434/v1`, 모델은 [qwen3.5:4b](https://ollama.com/library/qwen3.5:4b)입니다. 다른 모델을 쓰면 `ollama list`에서 이름을 확인해 바꿉니다.
+
+Ollama에는 짧은 JSON 답변을 받기 위해 [`reasoning_effort`](https://docs.ollama.com/api/openai-compatibility)를 `none`으로 요청합니다. 모델에 따라 내부 추론을 끌 수 없을 수도 있습니다. 답변이 출력 한도에서 잘리면 앱은 동작을 제안하지 않습니다.
 
 ### vLLM
 
