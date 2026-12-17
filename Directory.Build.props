@@ -4,7 +4,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
-    <Version>0.4.0</Version>
+    <Version>0.4.1</Version>
     <Product>wJavis</Product>
     <Authors>wJavis contributors</Authors>
     <!-- The SDK GitHub Source Link provider currently expects 40-character Git object IDs. -->

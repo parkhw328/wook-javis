@@ -32,6 +32,10 @@ WizardSmallImageFile=..\skills\wook-javis\assets\wjavis-small.png
 WizardSmallImageFileDynamicDark=..\skills\wook-javis\assets\wjavis-small.png
 VersionInfoVersion={#AppVersion}
 Compression=zip/5
+#ifdef SignRelease
+  SignTool=wjavis
+  SignedUninstaller=yes
+#endif
 #ifdef TestInstall
   DefaultDirName={localappdata}\wJavis-Setup-Test
   OutputBaseFilename=wJavis-Setup-Test
@@ -61,7 +65,7 @@ Name: "codex"; Description: "Codex에 wJavis 스킬 추가"; GroupDescription: "
 Name: "claude"; Description: "Claude Code에 wJavis 스킬 추가"; GroupDescription: "에이전트 연결 (선택)"; Flags: unchecked
 
 [Files]
-Source: "{#Binary}"; DestDir: "{app}"
+Source: "{#Binary}"; DestDir: "{app}"; Flags: signonce
 Source: "{#PublishDir}\THIRD-PARTY-NOTICES.TXT"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\THIRD-PARTY-NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion

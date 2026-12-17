@@ -2,7 +2,10 @@
 [CmdletBinding()]
 param(
     [string]$PublishDir = "$PSScriptRoot\..\artifacts\wjavis-win-x64",
-    [switch]$TestInstall
+    [switch]$TestInstall,
+    [ValidateNotNullOrEmpty()]
+    [ValidatePattern('\A[0-9A-Fa-f]{40}\z')]
+    [string]$SigningThumbprint
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -31,6 +34,29 @@ if (!(Test-Path -LiteralPath $compiler)) {
     if ($install.ExitCode -ne 0) { throw 'Portable compiler setup failed.' }
 }
 
+# Signing is explicit. Developer and CI builds do not need a certificate or Windows SDK.
+$flags = @('--no-ide-signtools')
+if ($SigningThumbprint) {
+    $cert = Get-Item -LiteralPath "Cert:\CurrentUser\My\$SigningThumbprint"
+    $now = Get-Date
+    if (!$cert.HasPrivateKey -or $now -lt $cert.NotBefore -or $now -ge $cert.NotAfter -or
+        $cert.EnhancedKeyUsageList.ObjectId -notcontains '1.3.6.1.5.5.7.3.3') {
+        throw 'Select a current code-signing certificate with a private key.'
+    }
+    $sdk = "${env:ProgramFiles(x86)}\Windows Kits\10\bin"
+    $signTool = Get-ChildItem -Path "$sdk\*\x64\signtool.exe" -File |
+        Sort-Object { [version]$_.Directory.Parent.Name } -Descending | Select-Object -First 1
+    if (!$signTool -or (Get-AuthenticodeSignature -LiteralPath $signTool.FullName).Status -ne 'Valid') {
+        throw 'Install the Windows SDK signing tools.'
+    }
+    if ((Get-AuthenticodeSignature -LiteralPath $exe).Status -ne 'NotSigned') {
+        & "$PSScriptRoot\Assert-ReleaseSigner.ps1" -Path $exe -Thumbprint $SigningThumbprint
+    }
+    # /sha1 selects the certificate. The file and RFC 3161 timestamp digests both use SHA-256.
+    $flags += '/DSignRelease'
+    $flags += ('--signtool=wjavis=$q{0}$q sign /sha1 {1} /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /d wJavis $f' -f $signTool.FullName, $cert.Thumbprint)
+}
+
 # Only ship the public skill files, even if the working directory contains other data.
 $files = @('SKILL.md','agents/openai.yaml','assets/wjavis-small.png','assets/wjavis.png',
            'examples/calculator.wook.json','scripts/wook-javis.mjs')
@@ -43,7 +69,6 @@ foreach ($file in $files) {
 }
 $output = Join-Path $root 'artifacts\setup'
 $filename = 'wJavis-Setup.exe'
-$flags = @()
 if ($TestInstall) {
     $output = Join-Path $root 'artifacts\setup-test'
     $filename = 'wJavis-Setup-Test.exe'
@@ -52,4 +77,7 @@ if ($TestInstall) {
 New-Item -ItemType Directory -Path $output -Force | Out-Null
 & $compiler /Q "/O$output" "/DPublishDir=$publish" "/DSkillDir=$skill" @flags "$PSScriptRoot\wJavis.iss"
 if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
+if ($SigningThumbprint) {
+    & "$PSScriptRoot\Assert-ReleaseSigner.ps1" -Path $exe,"$output\$filename" -Thumbprint $SigningThumbprint
+}
 Get-Item -LiteralPath "$output\$filename" | Select-Object FullName,Length

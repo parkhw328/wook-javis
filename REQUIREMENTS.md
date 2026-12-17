@@ -19,6 +19,7 @@
 | 기능 | 검증할 동작 | 확인 위치 |
 | --- | --- | --- |
 | 공개 배포 | 로그아웃 상태에서 최신 설치 파일과 ZIP 2개를 내려받고 같은 릴리스의 `SHA256SUMS.txt` 및 배포 원본과 대조한다. | [공개 릴리스](https://github.com/parkhw328/wook-javis/releases/latest) |
+| 코드 서명 | 배포 빌드에서 앱, 설치 파일과 제거 프로그램의 인증서와 타임스탬프를 확인한다. 무설치 ZIP의 앱과 설치된 앱이 같아야 한다. 자체 서명 인증서를 Windows 신뢰 목록에 추가하지 않는다. | `packaging/Assert-ReleaseSigner.ps1`, `tests/Test-Setup.ps1 -SigningThumbprint` |
 | 간편 설치 | 앱 단독, 선택한 스킬만 설치, 재설치 전 백업·해시 대조, 백업 불가 시 중단, 제거 후 개인 파일 보존을 검사한다. | `tests/Test-Setup.ps1` |
 | 웹 채팅 | 직접 붙여넣은 JSON 객체 또는 코드 블록 하나를 기존 요청 검증기로 전달한다. 추가 문구·승인 필드·복수 요청을 거부하며 원격 모델을 호출하지 않는다. | `SkillRequestTests`, Windows 테스트 창 |
 | 앱과 스킬 | 실행 파일 속성, 창 제목과 스킬 표시는 wJavis다. 스킬 ID는 `wook-javis`이고 새 실행 파일을 우선 탐색한다. 이전 `WookJavis.exe` 경로도 지원한다. | `skill.test.mjs`, Windows 테스트 창 |

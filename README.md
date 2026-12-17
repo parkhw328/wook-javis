@@ -18,7 +18,7 @@
 
 **설치 파일 하나만 있으면 됩니다.** GitHub 로그인 없이 바로 받을 수 있습니다. Git, Node.js, .NET을 따로 설치할 필요가 없습니다. 처음에는 마이크나 API 키 없이 계산기 화면을 읽어 보세요.
 
-0.4.0은 코드 서명이 없어 Windows에서 게시자 확인 경고가 표시될 수 있습니다. [파일 확인 방법](#verify-download)을 참고하세요.
+0.4.1 배포본에 **wJavis 자체 서명**을 적용했습니다. Windows에서 게시자 확인 경고가 표시될 수 있습니다. [파일과 서명 확인 방법](#verify-download)을 참고하세요.
 
 1. **wJavis-Setup.exe**를 열고 **설치 시작**을 누르세요. ChatGPT 웹 사용자는 기본 설정 그대로 진행하세요. Codex나 Claude Code를 쓰면 원하는 스킬을 체크하세요.
 2. 설치가 끝나면 **wJavis**와 Windows **계산기**를 엽니다.
@@ -40,7 +40,7 @@
 
 <a id="verify-download"></a>
 <details>
-<summary>다운로드한 파일 확인하기</summary>
+<summary>다운로드한 파일과 서명 확인하기</summary>
 
 [최신 버전의 SHA-256 목록](https://github.com/parkhw328/wook-javis/releases/latest/download/SHA256SUMS.txt)을 여세요. 이전 버전은 [릴리스 목록](https://github.com/parkhw328/wook-javis/releases)에서 해당 버전의 **SHA256SUMS.txt**를 받으세요.
 
@@ -50,7 +50,19 @@
 Get-FileHash -Algorithm SHA256 -LiteralPath .\wJavis-Setup.exe | Select-Object -ExpandProperty Hash
 ```
 
-대소문자를 무시하고 같은 파일명 옆의 64자리 값과 비교하세요. 값이 다르면 실행하지 마세요. 해시가 일치하면 게시된 파일과 내용이 같다는 뜻입니다. 게시자의 신원을 확인하려면 코드 서명이 필요합니다.
+대소문자를 무시하고 같은 파일명 옆의 64자리 값과 비교하세요. 값이 다르면 실행하지 마세요. 해시가 일치하면 게시된 파일과 내용이 같다는 뜻입니다.
+
+0.4.1의 설치 파일, 앱, 제거 프로그램에는 같은 인증서로 서명했습니다. 자체 서명은 외부 기관이 게시자의 신원을 보증하지 않습니다. Windows가 인증서를 신뢰하지 않는다고 표시할 수 있습니다. 인증서를 신뢰 목록에 추가하거나 보안 설정을 바꿀 필요는 없습니다.
+
+설치 파일에 들어 있는 인증서의 SHA-256 지문은 아래 명령으로 확인할 수 있습니다. 파일 자체의 해시와는 값이 다릅니다.
+
+```powershell
+$cert = (Get-AuthenticodeSignature -LiteralPath .\wJavis-Setup.exe).SignerCertificate
+if (!$cert) { throw 'Missing signature' }
+Get-FileHash -InputStream ([IO.MemoryStream]::new($cert.RawData)) -Algorithm SHA256 | Select-Object -ExpandProperty Hash
+```
+
+**0.4.1 인증서 지문** `782E58BBA41DA6F02E96D2F03F084C9AA2A5470FF6918F7A94B32831BB82EB9E`
 
 </details>
 
@@ -257,6 +269,22 @@ dotnet run --project tests/WookJavis.Windows.Tests -c Release -- artifacts/wjavi
 ```
 
 결과물은 `artifacts\setup\wJavis-Setup.exe`입니다. 기본 설치 경로의 스킬은 앱을 직접 실행합니다. 이전 버전이나 별도 경로에서 기존 Node.js 도우미를 계속 사용할 때만 `WOOK_JAVIS_EXE`와 [선택적 도우미](skills/wook-javis/scripts/wook-javis.mjs)를 사용하세요.
+
+<details>
+<summary>배포용 Windows 코드 서명</summary>
+
+일반 빌드와 GitHub Actions는 서명하지 않습니다. 배포 담당자는 Windows SDK의 x64 [SignTool](https://learn.microsoft.com/windows/win32/seccrypto/signtool)과 현재 계정의 개인 인증서 저장소에 있는 코드 서명 인증서를 사용합니다. 개인 키는 저장소나 배포 파일에 포함하지 마세요.
+
+위의 `dotnet publish`를 실행한 뒤, 사용할 인증서의 40자리 Thumbprint를 지정합니다. 이 값은 인증서 선택에 쓰이며, 서명과 타임스탬프는 SHA-256을 사용합니다. [Inno Setup](https://jrsoftware.org/inno-setup/documentation/topic_setup_signtool.htm)이 게시 폴더의 앱에 직접 서명하므로 무설치 ZIP은 서명 후에 만드세요. 빌드 중 DigiCert 타임스탬프 서버에 연결합니다.
+
+```powershell
+Get-ChildItem Cert:\CurrentUser\My -CodeSigningCert | Select-Object Subject, Thumbprint, NotAfter
+$id = Read-Host 'Signing certificate thumbprint'
+.\packaging\Build-Setup.ps1 -SigningThumbprint $id
+.\tests\Test-Setup.ps1 -SigningThumbprint $id
+```
+
+</details>
 
 ### 실제 모델 서버로 점검하기
 

@@ -1,10 +1,14 @@
 # Exercises a test-only build with a private profile and no registry, shortcut or launch actions.
 [CmdletBinding()]
-param([string]$PublishDir = "$PSScriptRoot\..\artifacts\wjavis-win-x64")
+param(
+    [string]$PublishDir = "$PSScriptRoot\..\artifacts\wjavis-win-x64",
+    [ValidateNotNullOrEmpty()]
+    [string]$SigningThumbprint
+)
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path -LiteralPath "$PSScriptRoot\..").Path
 $publish = (Resolve-Path -LiteralPath $PublishDir).Path
-& "$root\packaging\Build-Setup.ps1" -PublishDir $publish -TestInstall
+& "$root\packaging\Build-Setup.ps1" @PSBoundParameters -TestInstall
 $setup = "$root\artifacts\setup-test\wJavis-Setup-Test.exe"
 $target = Join-Path "$root\artifacts\setup-test" ("install with spaces " + [Guid]::NewGuid().ToString('N'))
 $codex = "$target\test-user\.agents\skills\wook-javis"
@@ -35,6 +39,10 @@ function Assert-Identical([string]$Expected, [string]$Actual) {
 $directory = '/DIR="{0}"' -f $target
 Invoke-SetupTestProcess $setup $directory
 Assert-Identical "$publish\wJavis.exe" $app
+if ($SigningThumbprint) {
+    & "$root\packaging\Assert-ReleaseSigner.ps1" -Path $app,"$target\unins000.exe" -Thumbprint $SigningThumbprint
+    Write-Output 'PASS installed app and uninstaller carry the expected signer and timestamp'
+}
 if ((Test-Path -LiteralPath $codex) -or (Test-Path -LiteralPath $claude)) { throw 'Unexpected agent install' }
 Write-Output 'PASS app-only setup without optional agent files'
 

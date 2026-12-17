@@ -21,6 +21,12 @@ Windows PC와 별도 Windows VM은 다른 작업자가 사용 중일 수 있다.
 
 ## 작업 기록
 
+### 2026-12-17 · Windows · wJavis 0.4.1 자체 서명
+
+- 배포 빌드에서만 `-SigningThumbprint`로 현재 Windows 계정의 코드 서명 인증서를 선택한다. Inno Setup과 Windows SDK SignTool로 앱, 설치 파일과 제거 프로그램에 SHA-256 서명과 RFC 3161 타임스탬프를 넣는다. GitHub Actions에 개인 키를 전달하지 않는다.
+- Windows는 자체 서명 인증서의 발급자를 기본 신뢰하지 않는다. 신뢰 저장소를 바꾸지 않고 배포 인증서 지문과 파일 해시를 별도로 확인한다. 앱에 서명한 뒤 무설치 ZIP을 만든다. 인증서를 교체하면 README와 릴리스의 SHA-256 지문도 갱신한다.
+- .NET 76건, Node.js 5건, 서명한 앱의 Windows 테스트 창과 모의 사용자 설치·백업·제거를 확인했다. 미서명 파일, 다른 서명자, 잘못된 인증서 선택을 거부했다. LIEF로 서명과 파일 무결성을 독립 검증했고 메모리에서 내용을 바꾼 사본은 검증에 실패했다. 모델과 음성 처리 코드는 변경하지 않았다.
+
 ### 2026-12-17 · Windows · 첫 공개 릴리스
 
 - [wJavis v0.4.0](https://github.com/parkhw328/wook-javis/releases/tag/v0.4.0)은 [Windows 검사를 통과한](https://github.com/parkhw328/wook-javis/actions/runs/49960803951) `5fdc603`을 가리킨다. 이 PC에서 설치를 검증한 파일, 무설치 ZIP, 스킬 ZIP과 SHA-256 목록을 게시했다.
