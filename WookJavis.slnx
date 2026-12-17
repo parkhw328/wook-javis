@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/WookJavis.Core/WookJavis.Core.csproj" />
+    <Project Path="src/WookJavis.Windows/WookJavis.Windows.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/WookJavis.Tests/WookJavis.Tests.csproj" />
+    <Project Path="tests/WookJavis.Windows.Tests/WookJavis.Windows.Tests.csproj" />
+  </Folder>
+</Solution>

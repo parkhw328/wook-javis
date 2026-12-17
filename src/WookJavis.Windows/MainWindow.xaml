@@ -1,0 +1,73 @@
+<Window x:Class="WookJavis.Windows.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Wook Javis" Icon="logo.png" Width="660" Height="736" MinHeight="520" MinWidth="540"
+        Background="#09142B" Foreground="#F1F6FC" FontFamily="Segoe UI, Malgun Gothic" FontSize="14"
+        WindowStartupLocation="CenterScreen" Loaded="OnLoaded" Closed="OnClosed" PreviewKeyDown="KeyPressed">
+  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Margin="28,21,28,24">
+      <DockPanel>
+        <Image Source="logo.png" Width="62" Height="62" Margin="0,0,11,0"/>
+        <Button x:Name="Install" DockPanel.Dock="Right" Content="Whisper 받기" Click="Download" VerticalAlignment="Center"/>
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="Wook Javis" FontSize="25" FontWeight="Bold"/>
+          <TextBlock Text="WHISPER TO ACTION" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Mint}" Margin="1,1,0,0"/>
+        </StackPanel>
+      </DockPanel>
+      <TextBlock x:Name="ModelStatus" Style="{StaticResource Caption}" Margin="2,9,0,19"/>
+      <StackPanel x:Name="Options">
+        <TextBlock Text="대상 창" FontWeight="SemiBold" Margin="0,0,0,7"/>
+        <DockPanel>
+          <Button Content="새로 고침" Click="Refresh" DockPanel.Dock="Right" Margin="9,0,0,0"/>
+          <ComboBox x:Name="Target" SelectionChanged="Changed" AutomationProperties.Name="대상 창" MaxDropDownHeight="275"/>
+        </DockPanel>
+        <TextBlock Text="명령 해석" FontWeight="SemiBold" Margin="0,16,0,7"/>
+        <ComboBox x:Name="Engine" SelectionChanged="EngineChanged" AutomationProperties.Name="명령 해석">
+          <ComboBoxItem Content="기본 명령   ·   이 PC에서 처리"/>
+          <ComboBoxItem Content="Ollama   ·   자연어 명령"/>
+          <ComboBoxItem Content="vLLM   ·   자연어 명령"/>
+          <ComboBoxItem Content="Freefall   ·   화면 질문 전용"/>
+        </ComboBox>
+        <StackPanel x:Name="ServerSettings" Visibility="Collapsed" Margin="0,9,0,0">
+          <TextBlock Style="{StaticResource Caption}" Text="API 주소와 모델 이름"/>
+          <Grid Margin="0,6,0,0">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="1.25*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <TextBox x:Name="Address" TextChanged="Changed" AutomationProperties.Name="API 주소" Margin="0,0,8,0"/>
+            <TextBox x:Name="Model" Grid.Column="1" TextChanged="Changed" AutomationProperties.Name="모델 이름"/>
+          </Grid>
+        </StackPanel>
+        <TextBlock x:Name="Disclosure" Style="{StaticResource Caption}" Margin="0,7,0,0"/>
+      </StackPanel>
+      <Border Background="#142442" CornerRadius="15" Padding="16" Margin="0,18,0,16">
+        <StackPanel>
+          <DockPanel>
+            <Button x:Name="Mic" DockPanel.Dock="Left" Click="Record" Style="{StaticResource Primary}" MinWidth="116" Content="녹음 시작"/>
+            <TextBlock x:Name="MicHelp" Margin="14,0,0,0" Style="{StaticResource Caption}" Text="Ctrl + Space로 녹음을 시작하고 끝냅니다."/>
+          </DockPanel>
+          <ProgressBar x:Name="Volume" Maximum="1" Height="5" Visibility="Collapsed" Margin="0,10,0,0"
+                       Background="#263857" Foreground="{StaticResource Mint}" BorderThickness="0"/>
+          <TextBox x:Name="Command" Margin="0,13,0,0" MinHeight="48" MaxLength="500" TextChanged="Changed"
+                   FontSize="16" TextWrapping="Wrap" AutomationProperties.Name="음성 인식 결과 또는 직접 입력"/>
+          <DockPanel Margin="0,12,0,0">
+            <Button x:Name="Preview" Content="미리보기" DockPanel.Dock="Right" Click="PreviewCommand" Margin="12,0,0,0"/>
+            <TextBlock Style="{StaticResource Caption}" Text="직접 입력하거나 인식한 문장을 고칠 수 있어요.&#10;예) 7 눌러 줘  ·  버튼 목록  ·  화면 읽어 줘"/>
+          </DockPanel>
+        </StackPanel>
+      </Border>
+      <Border Background="#101E37" CornerRadius="14" Padding="17,15" BorderBrush="#2A3C57" BorderThickness="1">
+        <StackPanel>
+          <TextBlock x:Name="State" Foreground="{StaticResource Mint}" FontWeight="SemiBold" Text="준비"/>
+          <TextBlock x:Name="Detail" FontSize="15" LineHeight="23" Margin="0,8,0,2" Text="조작할 창을 선택하세요." AutomationProperties.LiveSetting="Polite"/>
+          <StackPanel x:Name="Review" Visibility="Collapsed" Margin="0,15,0,0">
+            <TextBlock Foreground="#FFBD68" Text="대상과 동작을 확인하세요. 미리보기는 30초 후 만료됩니다." FontSize="13"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+              <Button Content="취소" Click="Discard" Margin="0,0,10,0"/>
+              <Button x:Name="Confirm" Content="한 번 실행" Background="#FFAA3B" Foreground="{StaticResource Ink}" Click="Apply"/>
+            </StackPanel>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+      <TextBlock Style="{StaticResource Caption}" Margin="2,13,0,0" Text="Esc로 녹음과 미리보기를 취소합니다. 실행한 동작은 되돌리지 않습니다."/>
+    </StackPanel>
+  </ScrollViewer>
+</Window>

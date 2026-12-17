@@ -1,0 +1,13 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Version>0.1.0</Version>
+    <Authors>Wook Javis contributors</Authors>
+    <!-- The SDK GitHub Source Link provider currently expects 40-character Git object IDs. -->
+    <EnableSourceLink>false</EnableSourceLink>
+    <RepositoryUrl>https://github.com/parkhw328/wook-javis</RepositoryUrl>
+  </PropertyGroup>
+</Project>

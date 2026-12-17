@@ -1,0 +1,10 @@
+<Project>
+  <Target Name="WindowsPortableContents" AfterTargets="Publish" Condition="'$(RuntimeIdentifier)' == 'win-x64'">
+    <ItemGroup>
+      <RuntimePackage Include="@(ResolvedRuntimePack)" Condition="'%(ResolvedRuntimePack.NuGetPackageId)' == 'Microsoft.NETCore.App.Runtime.win-x64'"/>
+      <Notice Include="%(RuntimePackage.PackageDirectory)/THIRD-PARTY-NOTICES.TXT"
+              Condition="Exists('%(RuntimePackage.PackageDirectory)/THIRD-PARTY-NOTICES.TXT')" />
+    </ItemGroup>
+    <Copy SourceFiles="@(Notice)" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true"/>
+  </Target>
+</Project>

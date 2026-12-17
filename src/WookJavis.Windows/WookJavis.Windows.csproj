@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>WookJavis</AssemblyName>
+    <ApplicationIcon>../../assets/wook-javis.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../WookJavis.Core/WookJavis.Core.csproj" />
+    <PackageReference Include="NAudio.WinMM" Version="2.2.1" />
+    <Resource Include="../../assets/wook-javis.png" Link="logo.png" />
+  </ItemGroup>
+</Project>

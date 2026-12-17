@@ -1,0 +1,15 @@
+**/bin/
+**/obj/
+**/TestResults/
+.vs/
+.idea/
+*.user
+*.suo
+*.wav
+*.bin
+.env
+.env.*
+artifacts/
+# Local feasibility study
+/windows-feasibility.pdf
+/windows-test-results.csv
