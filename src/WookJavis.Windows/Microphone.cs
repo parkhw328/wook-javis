@@ -5,8 +5,11 @@ namespace WookJavis.Windows;
 
 internal sealed class Microphone : IDisposable
 {
+    public static bool Available => WaveInEvent.DeviceCount > 0;
+
     private readonly WaveInEvent device = new()
     {
+        DeviceNumber = -1, // WAVE_MAPPER selects the Windows default recording device.
         WaveFormat = new WaveFormat(Speech.SampleRate, 16, 1),
         BufferMilliseconds = 60
     };

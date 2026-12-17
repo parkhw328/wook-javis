@@ -11,8 +11,7 @@ namespace WookJavis.Windows;
 public partial class MainWindow : Window
 {
     private readonly WindowsDesktop desktop = new();
-    private readonly HttpClient chat = new(new HttpClientHandler { AllowAutoRedirect = false })
-        { Timeout = TimeSpan.FromSeconds(60), MaxResponseContentBufferSize = 256 * 1024 };
+    private readonly HttpClient chat = ChatPlanner.CreateClient();
     private readonly string file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "WookJavis", "Models", Speech.FileName);
     private readonly DispatcherTimer expiry = new() { Interval = TimeSpan.FromSeconds(30) };
@@ -20,6 +19,7 @@ public partial class MainWindow : Window
     private readonly Stopwatch recordingClock = new();
     private Approval? pending;
     private Microphone? microphone;
+    private bool hasMicrophone;
     private CancellationTokenSource? operation;
     private bool dispatching;
 
@@ -39,7 +39,6 @@ public partial class MainWindow : Window
     {
         Engine.SelectedItem = Local;
         Refresh(sender, e);
-        Ready();
         var args = Environment.GetCommandLineArgs().Skip(1).ToArray();
         if (args is ["--request", var path]) await PreviewRequestAsync(path);
         else if (args.Length != 0) Reset("지원하는 실행 옵션은 --request <파일.wook.json>입니다.");
@@ -51,16 +50,22 @@ public partial class MainWindow : Window
         ModelStatus.Text = installed ? "Whisper small  ·  한국어  ·  음성은 이 PC에서 처리합니다."
             : "먼저 직접 입력해 보세요. 음성은 모델을 한 번 받으면 쓸 수 있습니다. (약 190 MB)";
         Install.Content = installed ? "모델 다시 받기" : "Whisper 받기";
-        Mic.IsEnabled = installed && Target.SelectedItem != null;
-        MicHelp.Text = installed ? "Ctrl + Space로 녹음을 시작하고 끝냅니다." : "음성을 사용하려면 Whisper를 받아 주세요.";
+        OpenWave.IsEnabled = installed;
+        Mic.IsEnabled = installed && hasMicrophone && Target.SelectedItem != null;
+        MicHelp.Text = !hasMicrophone ? "녹음 장치가 없습니다. 마이크를 연결한 뒤 새로 고침을 누르세요."
+            : !installed ? "음성을 사용하려면 Whisper를 받아 주세요."
+            : Target.SelectedItem == null ? "녹음하려면 대상 창을 선택하세요."
+            : "Ctrl + Space로 녹음을 시작하고 끝냅니다.";
     }
 
     private void Refresh(object sender, RoutedEventArgs e)
     {
         var selected = Target.SelectedItem;
+        hasMicrophone = Microphone.Available;
         Target.ItemsSource = AvailableWindows();
         Target.SelectedItem = selected;
         Reset(Target.SelectedItem == null ? "조작할 창을 선택하세요. 최소화된 창은 목록에서 빠집니다." : "대상 창을 확인하세요.");
+        Ready();
     }
 
     private static WindowKey[] AvailableWindows() => WindowsDesktop.Windows()
@@ -100,27 +105,19 @@ public partial class MainWindow : Window
         Present(screen, request.Preview(screen), "AI 요청 미리보기");
     });
 
+    private ChatProvider SelectedProvider() => Engine.SelectedItem == OpenAI ? ChatProvider.OpenAI :
+        Engine.SelectedItem == Anthropic ? ChatProvider.Anthropic :
+        Engine.SelectedItem == Ollama ? ChatProvider.Ollama :
+        Engine.SelectedItem == Vllm ? ChatProvider.Compatible : throw new InvalidOperationException("명령 해석 모드를 확인하세요.");
+
     private void EngineChanged(object sender, RoutedEventArgs e)
     {
         var engine = Engine.SelectedItem;
         bool cloud = engine == OpenAI || engine == Anthropic;
-        ServerSettings.Visibility = cloud || engine == Ollama || engine == Vllm ? Visibility.Visible : Visibility.Collapsed;
+        bool showServer = cloud || engine == Ollama || engine == Vllm;
+        ServerSettings.Visibility = showServer ? Visibility.Visible : Visibility.Collapsed;
         Address.IsReadOnly = cloud;
-        if (cloud)
-        {
-            Address.Text = engine == OpenAI ? ChatPlanner.OpenAIUrl : ChatPlanner.AnthropicUrl;
-            Model.Text = engine == OpenAI
-                ? Environment.GetEnvironmentVariable("WOOK_OPENAI_MODEL") ?? "gpt-5-mini"
-                : Environment.GetEnvironmentVariable("WOOK_ANTHROPIC_MODEL") ?? "claude-haiku-5-5";
-        }
-        else if (engine == Ollama || engine == Vllm)
-        {
-            string prefix = engine == Ollama ? "WOOK_OLLAMA" : "WOOK_VLLM";
-            Address.Text = Environment.GetEnvironmentVariable(prefix + "_URL") ??
-                (engine == Ollama ? "http://127.0.0.1:11434/v1" : "http://127.0.0.1:8000/v1");
-            Model.Text = Environment.GetEnvironmentVariable(prefix + "_MODEL") ??
-                (engine == Ollama ? "qwen3.5:4b" : "Qwen/Qwen3.5-4B");
-        }
+        if (showServer) (Address.Text, Model.Text) = ChatPlanner.Settings(SelectedProvider());
         Disclosure.Text = engine switch
         {
             _ when engine == Local => "선택한 창의 접근성 정보를 이 PC에서만 읽습니다.",
@@ -161,7 +158,7 @@ public partial class MainWindow : Window
         using var source = new CancellationTokenSource();
         operation = source;
         dispatching = applying;
-        Options.IsEnabled = Install.IsEnabled = Mic.IsEnabled = Preview.IsEnabled = Command.IsEnabled = false;
+        Options.IsEnabled = Install.IsEnabled = Mic.IsEnabled = OpenWave.IsEnabled = Preview.IsEnabled = Command.IsEnabled = false;
         Reset("잠시만 기다려 주세요.");
         try { await work(source.Token); }
         catch (OperationCanceledException)
@@ -179,6 +176,7 @@ public partial class MainWindow : Window
                 IOException or UnauthorizedAccessException => "파일을 열 수 없습니다. 경로와 읽기 권한을 확인하세요.",
                 System.Text.Json.JsonException or KeyNotFoundException or IndexOutOfRangeException => "모델 응답 형식이 올바르지 않습니다.",
                 System.Windows.Automation.ElementNotAvailableException => "창의 항목이 바뀌었습니다. 다시 미리 보세요.",
+                NAudio.MmException => "녹음 장치를 사용할 수 없습니다. 마이크 연결과 Windows 마이크 액세스를 확인하고 새로 고침을 누르세요.",
                 DllNotFoundException or TypeInitializationException => "Whisper 구성 요소와 Visual C++ 재배포 패키지를 확인하세요.",
                 _ => $"작업을 처리하지 못했습니다. ({ex.GetType().Name})"
             };
@@ -206,7 +204,7 @@ public partial class MainWindow : Window
             {
                 if (operation?.Token == token) ShowStatus("Whisper 다운로드", $"{p}%   ·   Esc 취소");
             }), token);
-            ShowStatus("모델 준비 완료", "해시를 확인했습니다. 대상 창을 고른 뒤 녹음을 시작하세요.");
+            ShowStatus("모델 준비 완료", "해시를 확인했습니다. WAV 파일을 열거나 대상 창을 고른 뒤 녹음하세요.");
         });
     }
 
@@ -230,7 +228,6 @@ public partial class MainWindow : Window
                 try
                 {
                     ShowStatus("녹음 중", "한 문장으로 말한 뒤 녹음 종료를 누르세요.");
-                    Command.Clear();
                     Mic.IsEnabled = true;
                     Mic.Content = "녹음 종료";
                     Volume.Visibility = Visibility.Visible;
@@ -242,18 +239,39 @@ public partial class MainWindow : Window
                 finally
                 {
                     microphone = null;
+                    hasMicrophone = Microphone.Available;
                     meter.Stop();
                     Mic.IsEnabled = false;
                     Mic.Content = "녹음 시작";
                     Volume.Visibility = Visibility.Collapsed;
                 }
             }
-            ShowStatus("음성 인식 중", "이 PC에서 한국어 문장을 만들고 있습니다.");
-            string text = await Task.Run(() => Speech.TranscribeAsync(file, samples, token), token);
-            token.ThrowIfCancellationRequested();
-            Command.Text = text;
-            ShowStatus("인식 문장 확인", "잘못 들은 부분을 고친 뒤 미리보기를 누르세요. 아직 대상 앱에는 입력하지 않았습니다.");
+            await Transcribe(samples, token);
         });
+    }
+
+    private async void OpenAudio(object sender, RoutedEventArgs e)
+    {
+        var picker = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "한국어 음성 받아쓰기", Filter = "WAV 음성 (*.wav)|*.wav"
+        };
+        if (picker.ShowDialog(this) != true) return;
+        var path = picker.FileName;
+        await Busy(async token =>
+        {
+            var samples = await Task.Run(() => WaveInput.Read(path), token);
+            await Transcribe(samples, token);
+        });
+    }
+
+    private async Task Transcribe(float[] samples, CancellationToken token)
+    {
+        ShowStatus("음성 인식 중", "이 PC에서 한국어 문장을 만들고 있습니다. Esc로 취소할 수 있습니다.");
+        string text = await Task.Run(() => Speech.TranscribeAsync(file, samples, token), token);
+        token.ThrowIfCancellationRequested();
+        Command.Text = text;
+        ShowStatus("인식 문장 확인", "잘못 들은 부분을 고친 뒤 미리보기를 누르세요. 아직 대상 앱에는 입력하지 않았습니다.");
     }
 
     private async void PreviewCommand(object sender, RoutedEventArgs e)
@@ -275,11 +293,8 @@ public partial class MainWindow : Window
 
             var screen = await Task.Run(() => desktop.Read(window), token).WaitAsync(token);
             if (screen.Items.Count == 0) throw new InvalidOperationException("이 창에서 읽을 수 있는 항목이 없습니다.");
-            var provider = engine == OpenAI ? ChatProvider.OpenAI :
-                engine == Anthropic ? ChatProvider.Anthropic :
-                engine == Ollama ? ChatProvider.Ollama : ChatProvider.Compatible;
             var plan = engine == Local ? Planner.Local(instruction, screen)
-                : await new ChatPlanner(chat).AskAsync(provider, Address.Text, Model.Text, instruction, screen, token);
+                : await new ChatPlanner(chat).AskAsync(SelectedProvider(), Address.Text, Model.Text, instruction, screen, token);
             token.ThrowIfCancellationRequested();
             Present(screen, plan, "동작 미리보기");
         });

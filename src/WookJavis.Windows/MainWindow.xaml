@@ -46,6 +46,8 @@
         <StackPanel>
           <DockPanel>
             <Button x:Name="Mic" DockPanel.Dock="Left" Click="Record" Style="{StaticResource Primary}" MinWidth="116" Content="녹음 시작"/>
+            <Button x:Name="OpenWave" DockPanel.Dock="Left" Click="OpenAudio" Margin="8,0,0,0" Content="WAV 열기"
+                    ToolTip="이 PC에서 음성을 받아씁니다. 16 kHz, 16비트, 모노 PCM, 최대 15초"/>
             <TextBlock x:Name="MicHelp" Margin="14,0,0,0" Style="{StaticResource Caption}" Text="Ctrl + Space로 녹음을 시작하고 끝냅니다."/>
           </DockPanel>
           <ProgressBar x:Name="Volume" Maximum="1" Height="5" Visibility="Collapsed" Margin="0,10,0,0"

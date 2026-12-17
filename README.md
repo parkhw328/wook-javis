@@ -32,6 +32,8 @@
 5. 음성으로 사용하려면 **Whisper 받기**를 누릅니다. [다국어 Whisper small Q5_1](https://huggingface.co/ggerganov/whisper.cpp/blob/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-small-q5_1.bin) 파일 약 190 MB를 한 번 받고 SHA-256을 확인합니다.
 6. **녹음 시작**을 누르고 한 문장으로 말한 뒤 **녹음 종료**를 누릅니다. 받아쓴 문장을 확인하고 4단계처럼 미리보기와 승인을 진행합니다.
 
+**마이크가 없는 PC**에서도 Whisper를 받은 뒤 **WAV 열기**로 한국어 음성을 받아쓸 수 있습니다. 이 PC에 있는 16 kHz, 16비트 모노 PCM WAV 파일을 선택하세요. 최대 15초, 1 MiB까지 지원합니다. 파일을 열면 입력칸에 인식 결과만 표시됩니다. 문장을 확인한 뒤 대상 창과 명령 해석 모드를 고르고 **미리보기**를 누르세요.
+
 | 조작 | 동작 |
 | --- | --- |
 | <kbd>Ctrl</kbd> + <kbd>Space</kbd> | Wook Javis 창에서 녹음 시작·종료. 최대 15초 후 자동 종료 |
@@ -175,7 +177,7 @@ Whisper로 말한 명령을 GPT나 Claude가 해석하게 하려면 앱에서 �
 
 | 앱의 명령 해석 | 키 환경 변수 | 기본 모델 | 모델 변경 |
 | --- | --- | --- | --- |
-| [OpenAI GPT](https://developers.openai.com/api/reference/resources/responses/methods/create) | `OPENAI_API_KEY` | [gpt-5-mini](https://developers.openai.com/api/docs/models/gpt-5-mini) | `WOOK_OPENAI_MODEL` |
+| [OpenAI GPT](https://developers.openai.com/api/reference/resources/responses/methods/create) | `OPENAI_API_KEY` | [gpt-6.1-terra](https://developers.openai.com/api/docs/models/gpt-6.1-terra) | `WOOK_OPENAI_MODEL` |
 | [Anthropic Claude](https://platform.claude.com/docs/en/api/messages/create) | `ANTHROPIC_API_KEY` | [claude-haiku-5-5](https://platform.claude.com/docs/en/about-claude/models/overview) | `WOOK_ANTHROPIC_MODEL` |
 
 앱 폴더에서 새 PowerShell을 열고 **사용할 서비스의 코드 블록 하나만** 실행합니다. 입력은 가려지며 키는 현재 프로세스와 자식 프로세스의 환경 변수에 들어갑니다. 앱이 열리면 PowerShell을 닫으세요.
@@ -219,7 +221,7 @@ $env:WOOK_FREEFALL_CLIENT = 'C:\Program Files\Freefall\bin\freefall-windows.exe'
 
 - **창이 보이지 않음** — 최소화를 풀고 새로 고침을 누릅니다. 관리자 권한으로 실행한 앱과 보안 화면은 지원 대상에서 제외합니다.
 - **버튼을 찾지 못함** — 먼저 `버튼 목록`을 요청하세요. 접근성 API에 이름이나 실행 기능이 없는 항목, 비밀번호 칸, 캔버스에 그린 버튼은 조작하지 않습니다. 큰 창에서는 최대 450개 요소를 순회해 100개 항목을 사용합니다.
-- **녹음되지 않음** — Windows의 설정 → 개인 정보 및 보안 → 마이크에서 데스크톱 앱의 마이크 액세스를 확인합니다. 기본 녹음 장치를 사용합니다.
+- **녹음되지 않음** — 마이크를 연결하고 **새로 고침**을 누르세요. Windows 기본 녹음 장치를 사용합니다. 녹음이 계속 실패하면 설정 → 개인 정보 및 보안 → 마이크에서 데스크톱 앱의 마이크 액세스를 확인합니다.
 - **인식 문장이 다름** — 실행 전에 입력칸에서 고치세요. 짧은 숫자는 “숫자 칠 버튼을 눌러 주세요”처럼 문장으로 말하면 구분에 도움이 됩니다.
 - **서버 오류** — 모델 이름, 주소, 인증 및 JSON 응답 지원 여부를 확인합니다. 기본 명령 모드로 전환해 Windows 조작만 따로 점검할 수 있습니다.
 
@@ -242,6 +244,30 @@ Windows 데스크톱에서 Node.js를 준비한 뒤 아래 명령을 실행합�
 node --test tests/skill.test.mjs
 dotnet run --project tests/WookJavis.Windows.Tests -c Release -- artifacts/win-x64/WookJavis.exe
 ```
+
+### 실제 모델 서버로 점검하기
+
+.NET 10 SDK가 있는 PC에서 저장소 루트로 이동한 뒤 실행 중인 서버에 맞는 명령 하나를 선택하세요. 이 테스트는 Windows나 마이크 없이도 실행할 수 있습니다. Ollama는 `ollama list`에서 모델 이름을 확인하고, 기본값과 다르면 먼저 `WOOK_OLLAMA_MODEL`을 설정하세요. vLLM은 `WOOK_VLLM_URL`과 `WOOK_VLLM_MODEL`을 사용합니다.
+
+```sh
+dotnet run --project tests/WookJavis.ModelCheck -c Release -- ollama
+dotnet run --project tests/WookJavis.ModelCheck -c Release -- vllm
+```
+
+앱과 같은 서버 설정과 명령 해석 코드를 사용합니다. 실제 창을 읽거나 조작하지 않고 테스트용 항목과 한국어 명령을 서버에 보냅니다. `press`는 버튼 7 선택, `fill`은 이름 칸에 부산 입력, `answer`는 계산 결과 42 읽기입니다. 세 줄이 모두 `PASS`이고 종료 코드가 0이면 통과입니다. 실패하면 서버 주소, 모델 이름, JSON 응답 지원, 60초 제한을 확인하세요.
+
+GPT와 Claude는 [모델 연결](#models)의 키 환경 변수를 설정한 뒤 마지막 인수를 각각 `openai` 또는 `anthropic`으로 바꾸세요. 실제 API 호출이 최대 3회 발생하며 요금이 부과될 수 있습니다. 기본 자동 테스트에서는 모델 서버를 호출하지 않습니다.
+
+### 합성 음성으로 점검하기
+
+한국어 데스크톱 음성과 Whisper 모델이 설치된 PC에서 Windows PowerShell로 실행하세요. 첫 명령은 `artifacts/voice-samples`에 WAV 예제 5개를 만들며 같은 이름의 예제는 덮어씁니다. 두 번째 명령은 실제 로컬 Whisper로 받아쓴 결과를 테스트용 항목과 대조합니다. 마이크를 열거나 Windows 버튼을 누르지 않습니다.
+
+```powershell
+.\tests\New-VoiceSamples.ps1
+dotnet run --project tests/WookJavis.Windows.Tests -c Release -- --speech artifacts/voice-samples
+```
+
+앱에서 확인하려면 대상 창으로 **계산기**를 고르고 **WAV 열기**에서 `seven.wav`를 선택하세요. **미리보기**에 7 버튼이 표시되면 **Esc**로 취소해도 됩니다. `zero.wav`는 한국어 계산기의 공 버튼, `read.wav`는 화면 읽기, `buttons.wav`는 버튼 목록을 확인합니다. `name.wav`는 이름 입력칸이 있는 창에서 사용하세요.
 
 ## 프로젝트
 

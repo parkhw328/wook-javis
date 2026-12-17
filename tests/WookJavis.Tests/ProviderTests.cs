@@ -11,6 +11,24 @@ public class ProviderTests
     private const string Address = "http://127.0.0.1:11434/v1";
     private const string Press = """{"action":"press","id":1}""";
 
+    [Theory]
+    [InlineData(ChatProvider.Ollama, "OLLAMA", Address, "qwen3.5:4b")]
+    [InlineData(ChatProvider.Compatible, "VLLM", "http://127.0.0.1:8000/v1", "Qwen/Qwen3.5-4B")]
+    [InlineData(ChatProvider.OpenAI, "OPENAI", ChatPlanner.OpenAIUrl, "gpt-6.1-terra")]
+    [InlineData(ChatProvider.Anthropic, "ANTHROPIC", ChatPlanner.AnthropicUrl, "claude-haiku-5-5")]
+    public void SharedSettingsKeepCloudEndpointsFixed(ChatProvider provider, string name, string address, string model)
+    {
+        Assert.Equal((address, model), ChatPlanner.Settings(provider, _ => null));
+        const string localUrl = "http://localhost:5010/v1";
+        var overrides = new Dictionary<string, string>
+        {
+            [$"WOOK_{name}_URL"] = localUrl,
+            [$"WOOK_{name}_MODEL"] = "custom"
+        };
+        var expected = provider is ChatProvider.Ollama or ChatProvider.Compatible ? localUrl : address;
+        Assert.Equal((expected, "custom"), ChatPlanner.Settings(provider, key => overrides.GetValueOrDefault(key)));
+    }
+
     private sealed class Handler(Func<HttpRequestMessage, Task<string>> reply) : HttpMessageHandler
     {
         public int Calls;
@@ -60,7 +78,11 @@ public class ProviderTests
             {
                 Assert.False(root.GetProperty("store").GetBoolean());
                 Assert.Equal("json_object", root.GetProperty("text").GetProperty("format").GetProperty("type").GetString());
-                input = root.GetProperty("input").GetString()!;
+                var message = root.GetProperty("input").GetString()!;
+                var parts = message.Split('\n', 2);
+                Assert.Equal(2, parts.Length);
+                Assert.Contains("JSON", parts[0]);
+                input = parts[1];
                 reply = new { status = "completed", output = new object[] {
                     new { type = "reasoning" },
                     new { type = "message", content = new[] { new { type = "output_text", text = Press } } }

@@ -4,6 +4,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.IO;
 using System.Text.Json;
+using NAudio.Wave;
 using WookJavis.Core;
 using WookJavis.Windows;
 
@@ -12,6 +13,9 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        if (args is ["--speech", var folder])
+            return SpeechChecks.RecognizeAsync(folder).GetAwaiter().GetResult();
+
         if (args is ["--fixture"])
         {
             var field = new TextBox { MinHeight = 38, Margin = new Thickness(10) };
@@ -25,6 +29,7 @@ internal static class Program
             return new Application().Run(window);
         }
 
+        SpeechChecks.CheckWaveInput();
         // Run the UIA client on the thread pool, with an independent WPF process as its only target.
         return Task.Run(() => ExerciseAsync(args.Single())).GetAwaiter().GetResult();
     }
@@ -40,12 +45,13 @@ internal static class Program
         throw new InvalidOperationException("A test window failed to open.");
     }
 
-    private static async Task CheckSkill(string appPath, WindowsDesktop desktop, WindowKey target)
+    private static async Task CheckSkill(string appPath, WindowsDesktop desktop, WindowKey target,
+        string request, string expectedState, string expectedDetail, bool review)
     {
         var path = Path.Combine(Path.GetTempPath(), $"요청 & preview {Guid.NewGuid():N}.wook.json");
         try
         {
-            await File.WriteAllTextAsync(path, """{"version":1,"window":"Wook Javis fixture","action":"fill","target":"이름","text":"부산"}""");
+            await File.WriteAllTextAsync(path, request);
             var launch = new ProcessStartInfo("node")
             {
                 UseShellExecute = false, RedirectStandardOutput = true,
@@ -67,16 +73,21 @@ internal static class Program
                 for (var i = 0; i < 50; i++)
                 {
                     await Task.Delay(200);
-                    if (Find("Detail")?.Current.Name.Contains("부산") != true ||
-                        Find("Confirm")?.Current.IsOffscreen != false) continue;
+                    if (Find("State")?.Current.Name != expectedState ||
+                        Find("Detail")?.Current.Name.Contains(expectedDetail) != true) continue;
+                    if ((Find("Confirm")?.Current.IsOffscreen == false) != review)
+                        throw new Exception("Unexpected approval controls for " + request);
+                    if (WaveInEvent.DeviceCount == 0 && (Find("Mic")?.Current.IsEnabled != false ||
+                        Find("MicHelp")?.Current.Name.Contains("녹음 장치가 없습니다") != true))
+                        throw new Exception("Missing microphone guidance when no device is present.");
                     await Task.Delay(500);
                     var actual = desktop.Read(target);
                     if (!actual.Items.Any(x => x.Role == Role.Field && x.Name == "이름" && x.Value == "서울")
                         || !actual.Summary.Contains("완료 서울 1")) throw new Exception("Unexpected change before approval.");
-                    Console.WriteLine("Skill launched the Windows preview. No click or text change before approval.");
+                    Console.WriteLine($"Skill: {expectedState} / {expectedDetail}. No click or text change.");
                     return;
                 }
-                throw new Exception("Missing skill preview. " + Find("Detail")?.Current.Name);
+                throw new Exception($"Missing skill result for {request}. " + Find("Detail")?.Current.Name);
             }
             finally { if (!app.HasExited) app.Kill(); }
         }
@@ -111,12 +122,28 @@ internal static class Program
                 var root = AutomationElement.FromHandle(main.Handle);
                 var control = root.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.AutomationIdProperty, "Preview"));
                 if (control == null || root.FindFirst(TreeScope.Descendants,
+                    new PropertyCondition(AutomationElement.AutomationIdProperty, "OpenWave")) == null ||
+                    root.FindFirst(TreeScope.Descendants,
                     new PropertyCondition(AutomationElement.AutomationIdProperty, "Import")) == null)
-                    throw new Exception("Preview or Import button is missing.");
-                Console.WriteLine("Published app opened with the Preview and Import buttons.");
+                    throw new Exception("Preview, OpenWave or Import button is missing.");
+                Console.WriteLine("Published app opened with the Preview, OpenWave and Import buttons.");
             }
             finally { if (!app.HasExited) app.Kill(); }
-            await CheckSkill(appPath, desktop, target);
+            await CheckSkill(appPath, desktop, target,
+                """{"version":1,"window":"Wook Javis fixture","action":"fill","target":"이름","text":"부산"}""",
+                "AI 요청 미리보기", "부산", true);
+            await CheckSkill(appPath, desktop, target,
+                """{"version":1,"window":"Wook Javis fixture","action":"press","target":"확인"}""",
+                "AI 요청 미리보기", "‘확인’ 버튼 한 번 누르기", true);
+            await CheckSkill(appPath, desktop, target,
+                """{"version":1,"window":"Wook Javis fixture","action":"read"}""",
+                "답변", "완료 서울 1", false);
+            await CheckSkill(appPath, desktop, target,
+                """{"version":1,"window":"Wook Javis fixture","action":"buttons"}""",
+                "답변", "확인", false);
+            await CheckSkill(appPath, desktop, target,
+                """{"version":1,"window":"Wook Javis fixture","action":"press","target":"확인","approve":true}""",
+                "확인 필요", "요청 파일을 확인하세요", false);
             return 0;
         }
         finally { if (!fixture.HasExited) fixture.Kill(); }

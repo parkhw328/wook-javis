@@ -47,20 +47,40 @@ public static class Speech
         finally { File.Delete(temp); }
     }
 
+    // A single click can exceed the peak threshold. Require activity in at least 100 ms of frames.
+    private static bool HasSignal(float[] samples)
+    {
+        const int frame = SampleRate / 50;
+        int active = 0;
+        for (int start = 0; start + frame <= samples.Length; start += frame)
+        {
+            for (int i = start; i < start + frame; i++)
+            {
+                if (Math.Abs(samples[i]) <= 0.008f) continue;
+                if (++active >= 5) return true;
+                break;
+            }
+        }
+        return false;
+    }
+
     public static async Task<string> TranscribeAsync(string path, float[] samples, CancellationToken cancellation)
     {
-        if (samples.Length < SampleRate / 4 || samples.Length > SampleRate * MaxSeconds ||
-            !samples.Any(s => Math.Abs(s) > 0.008f))
+        if (samples.Length < SampleRate / 4 || samples.Length > SampleRate * MaxSeconds || !HasSignal(samples))
             throw new InvalidOperationException("목소리가 너무 짧거나 작습니다. 마이크를 확인하고 다시 말해 주세요.");
         await CheckAsync(path, cancellation);
         using var factory = WhisperFactory.FromPath(path);
+        // Hint at the command vocabulary without supplying a real target or replacement value.
         await using var recognizer = factory.CreateBuilder().WithLanguage("ko").WithNoContext()
+            .WithPrompt("버튼 목록, 화면 읽기, 숫자 버튼을 눌러 주세요. 입력 칸에 문구를 입력해 주세요.")
             .WithThreads(Math.Clamp(Environment.ProcessorCount - 1, 1, 6)).WithTemperature(0).Build();
         var lines = new List<string>();
         await foreach (var segment in recognizer.ProcessAsync(samples, cancellation))
             lines.Add(segment.Text.Trim());
         var transcript = string.Join(" ", lines).Trim();
-        if (!Planner.ValidText(transcript)) throw new InvalidOperationException("음성을 인식하지 못했습니다. 다시 말해 주세요.");
+        // Non-speech sometimes produces only a caption such as "(끝)" or "[음악]".
+        if (!Planner.ValidText(transcript) || transcript is ['(', .., ')'] or ['[', .., ']'])
+            throw new InvalidOperationException("음성을 인식하지 못했습니다. 다시 말해 주세요.");
         return transcript;
     }
 }

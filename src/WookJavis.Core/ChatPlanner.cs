@@ -16,6 +16,24 @@ public sealed class ChatPlanner(HttpClient client, Func<string, string?>? getVar
     // This JSON is itself the text of the user message. Keep Korean readable to the model.
     private static readonly JsonSerializerOptions ContextJson = new() { Encoder = JavaScriptEncoder.Create(UnicodeRanges.All) };
 
+    public static HttpClient CreateClient() => new(new HttpClientHandler { AllowAutoRedirect = false })
+        { Timeout = TimeSpan.FromSeconds(60), MaxResponseContentBufferSize = 256 * 1024 };
+
+    public static (string Address, string Model) Settings(ChatProvider provider, Func<string, string?>? variable = null)
+    {
+        variable ??= Environment.GetEnvironmentVariable;
+        return provider switch
+        {
+            ChatProvider.Ollama => (variable("WOOK_OLLAMA_URL") ?? "http://127.0.0.1:11434/v1",
+                variable("WOOK_OLLAMA_MODEL") ?? "qwen3.5:4b"),
+            ChatProvider.Compatible => (variable("WOOK_VLLM_URL") ?? "http://127.0.0.1:8000/v1",
+                variable("WOOK_VLLM_MODEL") ?? "Qwen/Qwen3.5-4B"),
+            ChatProvider.OpenAI => (OpenAIUrl, variable("WOOK_OPENAI_MODEL") ?? "gpt-6.1-terra"),
+            ChatProvider.Anthropic => (AnthropicUrl, variable("WOOK_ANTHROPIC_MODEL") ?? "claude-haiku-5-5"),
+            _ => throw new ArgumentOutOfRangeException(nameof(provider))
+        };
+    }
+
     public static Uri Endpoint(string address)
     {
         if (!Uri.TryCreate(address.Trim(), UriKind.Absolute, out var uri)
@@ -99,7 +117,9 @@ public sealed class ChatPlanner(HttpClient client, Func<string, string?>? getVar
         {
             request.Content = JsonContent.Create(new
             {
-                model, instructions = system, input, store = false, max_output_tokens = 2048,
+                // Responses validates JSON mode against input, independently of instructions.
+                model, instructions = system, input = "JSON 객체 하나로 답하세요.\n" + input,
+                store = false, max_output_tokens = 2048,
                 text = new { format = new { type = "json_object" } }
             });
             return request;
