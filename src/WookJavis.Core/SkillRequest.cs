@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 
 namespace WookJavis.Core;
@@ -13,6 +14,23 @@ public sealed class SkillRequest
 
     private SkillRequest(string window, string action, string? target, string? text)
         => (Window, this.action, this.target, this.text) = (window, action, target, text);
+
+    // Accept a single chat code block. Never search prose for an embedded action.
+    public static SkillRequest ParsePasted(string text)
+    {
+        if (text.Length > ByteLimit || Encoding.UTF8.GetByteCount(text) > ByteLimit)
+            throw new InvalidDataException("붙여넣은 요청은 8 KB까지 지원합니다.");
+        var content = text.Trim();
+        if (content.StartsWith("```", StringComparison.Ordinal))
+        {
+            var lines = content.ReplaceLineEndings("\n").Split('\n');
+            if (lines.Length < 3 || !(lines[0] == "```" || lines[0].Equals("```json", StringComparison.OrdinalIgnoreCase))
+                || lines[^1] != "```")
+                throw new InvalidDataException("AI가 만든 코드 블록 하나만 붙여넣으세요.");
+            content = string.Join('\n', lines, 1, lines.Length - 2);
+        }
+        return Parse(Encoding.UTF8.GetBytes(content));
+    }
 
     public static SkillRequest Parse(ReadOnlyMemory<byte> input)
     {

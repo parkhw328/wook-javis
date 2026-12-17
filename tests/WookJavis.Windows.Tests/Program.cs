@@ -45,25 +45,46 @@ internal static class Program
         throw new InvalidOperationException("A test window failed to open.");
     }
 
+    private static ProcessStartInfo WithoutDeveloperTools(string appPath)
+    {
+        var launch = new ProcessStartInfo(Path.GetFullPath(appPath)) { UseShellExecute = false };
+        launch.Environment["PATH"] = Environment.SystemDirectory;
+        foreach (var key in new[] { "DOTNET_ROOT", "DOTNET_ROOT_X64", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "WOOK_API_KEY" })
+            launch.Environment.Remove(key);
+        return launch;
+    }
+
+    private static async Task<Process> LaunchRequest(string appPath, string path, bool native)
+    {
+        if (native)
+        {
+            var start = WithoutDeveloperTools(appPath);
+            start.ArgumentList.Add("--request");
+            start.ArgumentList.Add(path);
+            return Process.Start(start)!;
+        }
+        var launch = new ProcessStartInfo("node")
+        {
+            UseShellExecute = false, RedirectStandardOutput = true,
+            ArgumentList = { "skills/wook-javis/scripts/wook-javis.mjs", "preview", path }
+        };
+        launch.Environment["WOOK_JAVIS_EXE"] = Path.GetFullPath(appPath);
+        using var helper = Process.Start(launch)!;
+        var output = await helper.StandardOutput.ReadToEndAsync();
+        await helper.WaitForExitAsync();
+        if (helper.ExitCode != 0) throw new Exception("Skill launcher failed.");
+        using var result = JsonDocument.Parse(output);
+        return Process.GetProcessById(result.RootElement.GetProperty("pid").GetInt32());
+    }
+
     private static async Task CheckSkill(string appPath, WindowsDesktop desktop, WindowKey target,
-        string request, string expectedState, string expectedDetail, bool review)
+        string request, string expectedState, string expectedDetail, bool review, bool native = true)
     {
         var path = Path.Combine(Path.GetTempPath(), $"요청 & preview {Guid.NewGuid():N}.wook.json");
         try
         {
             await File.WriteAllTextAsync(path, request);
-            var launch = new ProcessStartInfo("node")
-            {
-                UseShellExecute = false, RedirectStandardOutput = true,
-                ArgumentList = { "skills/wook-javis/scripts/wook-javis.mjs", "preview", path }
-            };
-            launch.Environment["WOOK_JAVIS_EXE"] = Path.GetFullPath(appPath);
-            using var helper = Process.Start(launch)!;
-            var output = await helper.StandardOutput.ReadToEndAsync();
-            await helper.WaitForExitAsync();
-            if (helper.ExitCode != 0) throw new Exception("Skill launcher failed.");
-            using var result = JsonDocument.Parse(output);
-            using var app = Process.GetProcessById(result.RootElement.GetProperty("pid").GetInt32());
+            using var app = await LaunchRequest(appPath, path, native);
             try
             {
                 var main = await WaitForWindow(app);
@@ -86,7 +107,7 @@ internal static class Program
                     var actual = desktop.Read(target);
                     if (!actual.Items.Any(x => x.Role == Role.Field && x.Name == "이름" && x.Value == "서울")
                         || !actual.Summary.Contains("완료 서울 1")) throw new Exception("Unexpected change before approval.");
-                    Console.WriteLine($"Skill: {expectedState} / {expectedDetail}. No click or text change.");
+                    Console.WriteLine($"{(native ? "Native" : "Node")}: {expectedState} / {expectedDetail}. No click or text change.");
                     return;
                 }
                 throw new Exception($"Missing skill result for {request}. " + Find("Detail")?.Current.Name);
@@ -119,7 +140,7 @@ internal static class Program
             var result = desktop.Read(target);
             if (!result.Summary.Contains("완료 서울 1")) throw new Exception("Did not observe exactly one click.");
             Console.WriteLine("Verified Korean field readback and one button invocation.");
-            using var app = Process.Start(new ProcessStartInfo(Path.GetFullPath(appPath)) { UseShellExecute = false })!;
+            using var app = Process.Start(WithoutDeveloperTools(appPath))!;
             try
             {
                 var main = await WaitForWindow(app);
@@ -128,11 +149,14 @@ internal static class Program
                 if (main.Title != "wJavis") throw new Exception("Unexpected app title.");
                 var control = root.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.AutomationIdProperty, "Preview"));
                 if (control == null || root.FindFirst(TreeScope.Descendants,
+                    new PropertyCondition(AutomationElement.AutomationIdProperty, "ChatRequest")) == null ||
+                    root.FindFirst(TreeScope.Descendants,
                     new PropertyCondition(AutomationElement.AutomationIdProperty, "OpenWave")) == null ||
                     root.FindFirst(TreeScope.Descendants,
                     new PropertyCondition(AutomationElement.AutomationIdProperty, "Import")) == null)
-                    throw new Exception("Preview, OpenWave or Import button is missing.");
-                Console.WriteLine("Published app opened with the Preview, OpenWave and Import buttons.");
+                    throw new Exception("A request or input button is missing.");
+                Console.WriteLine("App opened with a system-only PATH and no DOTNET_ROOT.");
+                await CheckChatInput(root, target);
             }
             finally { if (!app.HasExited) app.Kill(); }
             await CheckSkill(appPath, desktop, target,
@@ -150,8 +174,42 @@ internal static class Program
             await CheckSkill(appPath, desktop, target,
                 """{"version":1,"window":"wJavis fixture","action":"press","target":"확인","approve":true}""",
                 "확인 필요", "요청 파일을 확인하세요", false);
+            await CheckSkill(appPath, desktop, target,
+                """{"version":1,"window":"wJavis fixture","action":"read"}""",
+                "답변", "완료 서울 1", false, native: false);
             return 0;
         }
         finally { if (!fixture.HasExited) fixture.Kill(); }
+    }
+
+    private static async Task CheckChatInput(AutomationElement root, WindowKey target)
+    {
+        // Only the test-owned wJavis process and fixture are addressed. Leave the clipboard alone.
+        AutomationElement? Find(string id) => root.FindFirst(TreeScope.Descendants,
+            new PropertyCondition(AutomationElement.AutomationIdProperty, id));
+        async Task<AutomationElement> Wait(string id, Func<AutomationElement, bool>? matches = null)
+        {
+            for (var i = 0; i < 40; ++i)
+            {
+                if (Find(id) is { } element && (matches == null || matches(element))) return element;
+                await Task.Delay(125);
+            }
+            throw new Exception("Missing chat input state " + id);
+        }
+        async Task Click(string id) =>
+            ((InvokePattern)(await Wait(id)).GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+
+        await Click("ChatRequest");
+        var input = (ValuePattern)(await Wait("Response")).GetCurrentPattern(ValuePattern.Pattern);
+        input.SetValue("""{"version":1,"window":"wJavis fixture","action":"press","target":"확인","approve":true}""");
+        await Click("ReviewResponse");
+        await Wait("Help", e => e.Current.Name.Contains("JSON"));
+        input.SetValue("```json\n{\"version\":1,\"window\":\"wJavis fixture\",\"action\":\"read\"}\n```");
+        await Click("ReviewResponse");
+        await Wait("Detail", e => e.Current.Name.Contains("완료 서울 1"));
+        if (Find("Confirm")?.Current.IsOffscreen == false ||
+            !new WindowsDesktop().Read(target).Summary.Contains("완료 서울 1"))
+            throw new Exception("Unexpected target change or approval after a chat answer.");
+        Console.WriteLine("Chat input rejected approval data and read a single code block.");
     }
 }

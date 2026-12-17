@@ -25,6 +25,10 @@ jobs:
       - run: dotnet publish src/WookJavis.Windows -c Release -r win-x64 --self-contained true -p:DebugType=None -o artifacts/wjavis-win-x64
       - name: Test Windows UI Automation, desktop startup and the agent preview
         run: dotnet run --project tests/WookJavis.Windows.Tests -c Release -- artifacts/wjavis-win-x64/wJavis.exe
+      - name: Test setup, optional agent installs, backup and uninstall in a private folder
+        run: ./tests/Test-Setup.ps1
+      - name: Build Korean per-user installer
+        run: ./packaging/Build-Setup.ps1
       - name: Include user guide and licensing
         run: |
           $out = "artifacts/wjavis-win-x64"
@@ -33,6 +37,11 @@ jobs:
           New-Item -ItemType Directory -Path "$out/assets"
           Copy-Item assets/wjavis.png,assets/wjavis-preview.png,assets/wjavis.svg,assets/wjavis.ico -Destination "$out/assets"
           Copy-Item skills -Destination $out -Recurse
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wJavis-Setup
+          path: artifacts/setup/wJavis-Setup.exe
+          if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: wJavis-win-x64

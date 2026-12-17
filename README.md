@@ -7,36 +7,43 @@
     <a href="https://github.com/parkhw328/wook-javis/actions/workflows/windows.yml"><img alt="Windows 빌드 및 테스트" src="https://github.com/parkhw328/wook-javis/actions/workflows/windows.yml/badge.svg"></a>
     <a href="LICENSE"><img alt="MIT 라이선스" src="https://img.shields.io/badge/license-MIT-147765"></a>
   </p>
-  <p><a href="#start">시작하기</a> · <a href="#skills">AI 스킬 설치</a> · <a href="#commands">명령 예시</a> · <a href="#models">모델 연결</a> · <a href="#build">소스 빌드</a></p>
+  <p><a href="#start">시작하기</a> · <a href="#skills">ChatGPT와 에이전트 연결</a> · <a href="#commands">명령 예시</a> · <a href="#models">모델 연결</a> · <a href="#build">개발자용 빌드</a></p>
 </div>
 
-**“숫자 7 눌러 줘.”** 로컬 Whisper가 음성을 문장으로 바꿉니다. 미리보기에 계산기와 7 버튼이 표시되면 **한 번 실행**을 누르세요. wJavis가 Windows 접근성 API로 해당 버튼을 한 번 호출합니다.
+<a id="start"></a>
 
-기본 명령에는 API 키나 별도 언어 모델 서버가 필요 없습니다. 음성 인식 결과를 직접 수정하거나 처음부터 키보드로 입력해도 됩니다.
+## Windows에서 바로 시작하기
+
+**[Windows 설치 파일 받기](https://github.com/parkhw328/wook-javis/actions/workflows/windows.yml)** · [공개 배포 목록](https://github.com/parkhw328/wook-javis/releases)
+
+GitHub에 로그인한 뒤 최근 성공한 **main** 빌드의 **Artifacts → wJavis-Setup**을 받으세요. ZIP을 풀면 설치 파일이 나옵니다. 이미 설치 파일을 전달받았다면 바로 실행하세요.
+
+Windows 11 x64용입니다. **설치 파일 하나만 있으면 됩니다.** Git, Node.js, .NET을 따로 설치하거나 터미널을 열 필요가 없습니다. 처음에는 마이크나 API 키 없이 계산기 화면을 읽어 보세요.
+
+1. **wJavis-Setup.exe**를 열고 **설치 시작**을 누르세요. ChatGPT 웹 사용자는 기본 설정 그대로 진행하세요. Codex나 Claude Code를 쓰면 원하는 스킬을 체크하세요.
+2. 설치가 끝나면 **wJavis**와 Windows **계산기**를 엽니다.
+3. **대상 창** 옆 새로 고침을 누르고 **계산기**를 선택하세요. **예시 → 화면 읽어 줘 → 미리보기**를 누르면 계산기의 표시값이 나옵니다.
+4. **7 눌러 줘 → 미리보기**로 버튼을 확인할 수도 있습니다. 30초 안에 **한 번 실행**을 누를 때만 동작합니다. 취소하려면 **Esc**를 누르세요.
 
 <p align="center">
-  <img src="assets/wjavis-preview.png" width="690" alt="wJavis 화면 예시. 계산기를 선택해 화면 읽어 줘를 요청하고 표시값 42를 확인하는 모습">
+  <img src="assets/wjavis-preview.png" width="690" alt="wJavis에서 계산기를 선택하고 화면 읽어 줘를 미리 본 예시. 표시값은 42">
 </p>
 
-| 원하는 사용 방식 | 시작할 곳 |
-| --- | --- |
-| 내 PC에서 말로 Windows 조작 | [Whisper와 기본 명령](#start) |
-| 기존 Codex·Claude Code·ChatGPT로 실행 준비 | [에이전트 스킬 설치](#skills) |
-| 음성이나 키보드 명령을 로컬 또는 상용 모델로 해석 | [Ollama · vLLM · GPT · Claude 연결](#models) |
+<details>
+<summary>설치 파일을 찾거나 업데이트·제거하려면</summary>
 
-<a id="start"></a>
-## 시작하기
+- 공개 릴리스가 있으면 **Releases → Assets**에서도 `wJavis-Setup.exe`를 받을 수 있습니다. 현재 빌드에는 코드 서명이 없습니다.
+- 설치 프로그램은 현재 Windows 계정에만 설치합니다. 시작 메뉴에서 **wJavis**를 찾을 수 있습니다. 설치 위치는 `%LOCALAPPDATA%\wJavis`입니다. 업데이트할 때는 앱을 닫은 뒤 새 설치 파일을 실행하세요.
+- **설정 → 앱 → 설치된 앱 → wJavis → 제거**로 삭제합니다. 설치 프로그램이 추가한 스킬 파일도 삭제되므로 따로 편집했다면 먼저 보관하세요. 이전 스킬 백업과 음성 모델은 남습니다.
+- 설치를 원하지 않으면 **wJavis-win-x64** ZIP을 풀고 **wJavis.exe**를 실행하세요. 처음 실행할 때 구성 요소를 임시 폴더에 푸느라 몇 초가 걸릴 수 있습니다.
 
-**Windows 11 x64 미리보기 버전**입니다. 음성 인식에는 AVX2·FMA·F16C를 지원하는 CPU와 [Visual C++ x64 재배포 패키지](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist)가 필요합니다. [Whisper.net 실행 조건](https://github.com/sandrohanea/whisper.net#whispernetruntime)도 확인하세요.
+</details>
 
-1. [Windows 빌드 목록](https://github.com/parkhw328/wook-javis/actions/workflows/windows.yml)에서 최근 성공한 **main** 실행을 열고, 하단 **Artifacts**의 **wJavis-win-x64**를 받습니다. 다운로드에는 GitHub 로그인이 필요합니다. 직접 빌드하려면 [소스 빌드](#build)를 참고하세요.
-2. ZIP을 새 폴더에 풀고 **wJavis.exe**를 일반 사용자로 실행합니다. .NET 런타임과 Whisper 실행 라이브러리가 한 파일에 들어 있습니다. 첫 실행 때 구성 요소를 임시 폴더에 풀어 몇 초가 걸릴 수 있습니다. 실행 파일은 코드 서명 전입니다.
-3. Windows **계산기**를 열어 둡니다. wJavis에서 **대상 창** 오른쪽의 새로 고침 아이콘을 누르고 계산기를 고릅니다. **명령 해석**은 **기본 명령**으로 둡니다.
-4. **예시**에서 **7 눌러 줘**를 선택하면 입력칸에 문장이 들어갑니다. **미리보기**를 누르고 대상과 동작을 확인하세요. 30초 안에 **한 번 실행**을 누른 뒤 계산기 표시값이 7로 바뀌었는지 확인하세요.
-5. 음성으로 사용하려면 **Whisper 받기**를 누릅니다. [다국어 Whisper small Q5_1](https://huggingface.co/ggerganov/whisper.cpp/blob/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-small-q5_1.bin) 파일 약 190 MB를 한 번 받고 SHA-256을 확인합니다.
-6. **녹음 시작**을 누르고 한 문장으로 말한 뒤 **녹음 종료**를 누릅니다. 받아쓴 문장을 확인하고 4단계처럼 미리보기와 승인을 진행합니다.
+### 음성으로 사용하기
 
-**마이크가 없는 PC**에서도 Whisper를 받은 뒤 **WAV 열기**로 한국어 음성을 받아쓸 수 있습니다. 이 PC에 있는 16 kHz, 16비트 모노 PCM WAV 파일을 선택하세요. 최대 15초, 1 MiB까지 지원합니다. 파일을 열면 입력칸에 인식 결과만 표시됩니다. 문장을 확인한 뒤 대상 창과 명령 해석 모드를 고르고 **미리보기**를 누르세요.
+**Whisper 받기**를 누르면 [다국어 Whisper small Q5_1](https://huggingface.co/ggerganov/whisper.cpp/blob/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-small-q5_1.bin) 약 190 MB를 한 번 받고 SHA-256을 확인합니다. 대상 창을 고르고 **녹음 시작**을 누른 뒤 “숫자 7 눌러 줘”처럼 말하세요. **녹음 종료** 후 인식된 문장을 확인하고 미리 보세요.
+
+마이크가 없으면 **WAV 열기**에서 한국어 음성 파일을 선택할 수 있습니다. 16 kHz, 16비트, 모노 PCM, 최대 15초, 1 MiB까지 지원합니다. 음성 인식에는 AVX2·FMA·F16C를 지원하는 CPU와 [Visual C++ x64 재배포 패키지](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist)가 필요합니다. [Whisper.net 실행 조건](https://github.com/sandrohanea/whisper.net#whispernetruntime)을 참고하세요.
 
 | 조작 | 동작 |
 | --- | --- |
@@ -48,59 +55,34 @@
 이미 전달한 동작은 Esc로 취소할 수 없습니다. 녹음 파일과 대화 기록은 저장하지 않습니다. 모델 파일은 `%LOCALAPPDATA%\WookJavis\Models\ggml-small-q5_1.bin`에 있습니다. 오프라인 PC에서는 위 링크에서 받은 동일한 파일을 이 경로에 복사해도 됩니다.
 
 <a id="skills"></a>
-## Codex · Claude · ChatGPT에서 사용하기
+## ChatGPT · Claude · Codex와 함께 쓰기
 
-이미 쓰는 AI가 요청을 작성하고 wJavis가 Windows에서 대상과 동작을 보여 줍니다. **이 경로에는 wJavis용 API 키가 필요 없습니다.** 에이전트 자체의 이용 조건과 사용량은 그대로 적용됩니다. 스킬은 Windows 앱을 설치하거나 PC에 원격 접속할 권한을 부여하지 않습니다.
+### ChatGPT 또는 Claude 웹
 
-### Codex · Claude Code
+스킬이나 wJavis용 API 키 없이 답변을 전달할 수 있습니다. 웹 채팅의 기존 이용 조건은 그대로 적용됩니다.
 
-스킬의 표시 이름은 **wJavis**입니다. 기존 호출과 호환되도록 설치 ID는 `wook-javis`를 유지합니다. 이전 스킬을 설치했다면 2단계의 명령으로 스킬도 갱신하세요.
+1. wJavis에서 **AI 답변 붙여넣기 → 안내문 복사**를 누르세요. 안내문에는 실제 창 제목이나 화면 내용이 들어가지 않습니다.
+2. 채팅에 안내문을 붙이고 “계산기 창에서 7 버튼을 눌러 줘”처럼 창 이름과 원하는 동작을 덧붙여 보냅니다. 비밀번호나 API 키는 적지 마세요.
+3. 답변의 코드만 복사해 wJavis에서 **붙여넣기 → 미리보기**를 누르세요. 대상 앱에서 어떤 일이 일어날지 직접 확인하세요.
 
-1. [Windows 앱](#start) v0.3.0 이상을 준비합니다. 실행 도우미는 `%LOCALAPPDATA%\wJavis\wJavis.exe`를 먼저 찾습니다. 이전 폴더인 `%LOCALAPPDATA%\WookJavis`의 `wJavis.exe`와 `WookJavis.exe`도 지원합니다. GitHub CLI에 로그인했다면 PowerShell에서 다음 명령으로 최신 빌드를 받을 수 있습니다.
+채팅 없이 연습하려면 계산기를 열고 **AI 답변 붙여넣기 → 계산기 예시 → 미리보기**를 누르세요. 영어판 Windows라면 창 이름을 실제 제목으로 바꾸세요. 이미 받은 `.wook.json` 파일은 **요청 열기**로 읽을 수 있습니다. 채팅 서비스가 스킬 업로드를 지원한다면 [스킬 파일](skills/wook-javis/SKILL.md) 또는 배포한 **wJavis-skill** ZIP을 사용할 수도 있습니다.
 
-   ```powershell
-   gh run download --repo parkhw328/wook-javis --name wJavis-win-x64 --dir "$env:LOCALAPPDATA\wJavis"
-   ```
+### Codex 또는 Claude Code
 
-   다른 폴더에 설치했다면 **에이전트를 시작할 PowerShell**에서 아래처럼 실제 경로를 지정합니다.
+**wJavis-Setup.exe**에서 사용할 에이전트에 체크한 뒤 설치하세요. 이미 앱을 설치했다면 같은 설치 파일을 다시 열어 추가할 수 있습니다. 설치 프로그램은 스킬 파일만 추가합니다. 에이전트 자체는 사용 중인 환경을 이용합니다.
 
-   ```powershell
-   $env:WOOK_JAVIS_EXE = 'C:\Apps\wJavis\wJavis.exe'
-   ```
+새 세션에서 계산기를 열어 둔 다음 아래처럼 요청하세요. 기존 호출과 호환되도록 스킬 ID는 `wook-javis`를 사용합니다.
 
-2. [Node.js](https://nodejs.org/)와 Git을 준비하고 작업할 프로젝트 폴더에서 [Skills CLI](https://github.com/vercel-labs/skills)로 설치합니다. 둘 중 하나만 쓰면 `-a` 뒤에 해당 이름만 남기세요. 여러 프로젝트에서 사용하려면 `-p`를 `-g`로 바꾸세요.
+| 환경 | 입력할 문장 |
+| --- | --- |
+| Codex | `$wook-javis 계산기 창의 7 버튼을 누르는 미리보기를 열어 줘.` |
+| Claude Code | `/wook-javis 계산기 창에서 7을 한 번 누르도록 준비해 줘.` |
 
-   ```powershell
-   npx skills add parkhw328/wook-javis --skill wook-javis -a codex claude-code --copy -p
-   ```
+설치 위치는 Codex의 경우 `%USERPROFILE%\.agents\skills\wook-javis`, Claude Code의 경우 `%USERPROFILE%\.claude\skills\wook-javis`입니다. 선택한 스킬의 기존 파일은 설치 전에 `%LOCALAPPDATA%\wJavis\Backups`에 복사하고 원본과 대조합니다.
 
-3. 새 세션을 열고 Windows 계산기를 띄운 다음 에이전트에 요청합니다. 현재 보이는 창 제목과 버튼 이름을 사용하세요.
+### 요청 파일 형식
 
-   | 환경 | 입력할 문장 |
-   | --- | --- |
-   | [Codex](https://learn.chatgpt.com/docs/build-skills) | `$wook-javis 계산기 창의 7 버튼을 누르는 미리보기를 열어 줘.` |
-   | [Claude Code](https://code.claude.com/docs/en/skills) | `/wook-javis 계산기 창에서 7을 한 번 누르도록 준비해 줘.` |
-
-4. wJavis에서 창과 동작을 확인하고 **한 번 실행** 또는 **Esc**를 선택합니다. 실행 도우미의 `launched`는 앱을 열었다는 뜻입니다. 실행 여부와 결과는 Windows에서 확인하세요.
-
-프로젝트에 두 에이전트를 설치했다면 아래 명령으로 직접 확인할 수도 있습니다. `doctor`의 `local-preview`는 실행 파일을 찾았다는 뜻입니다. `request-file`이면 아래 파일 전달 방식을 사용하세요. `demo`는 제목이 **계산기**인 창과 이름이 **7**인 버튼을 찾습니다.
-
-```powershell
-node .agents/skills/wook-javis/scripts/wook-javis.mjs doctor
-node .agents/skills/wook-javis/scripts/wook-javis.mjs demo
-```
-
-### ChatGPT · Claude 웹 · 다른 로컬 AI
-
-[Windows 빌드 목록](https://github.com/parkhw328/wook-javis/actions/workflows/windows.yml)에서 성공한 **main** 실행의 **wJavis-skill** ZIP을 받습니다. [스킬 내용](skills/wook-javis/SKILL.md)과 [실행 도우미](skills/wook-javis/scripts/wook-javis.mjs)를 검토한 뒤 사용하세요.
-
-- [ChatGPT](https://help.openai.com/en/articles/20001066-skills-in-chatgpt)에서 **Skills → Add → Upload from your computer**가 제공되면 스킬을 업로드합니다. 계정, 앱과 워크스페이스 설정에 따라 메뉴가 다릅니다.
-- [Claude](https://support.claude.com/en/articles/12512198-how-to-create-custom-skills)의 사용자 스킬 업로드 화면에서는 ZIP을 선택합니다.
-- 업로드 기능이 없거나 터미널을 사용할 수 없으면 [SKILL.md](skills/wook-javis/SKILL.md)를 대화에 첨부하고 아래처럼 요청합니다. Agent Skills를 읽는 로컬 에이전트도 같은 파일을 사용할 수 있습니다.
-
-> 계산기 창에서 7 버튼을 한 번 누르는 wJavis 요청을 만들어 줘. calculator.wook.json 파일로 내려받고 싶어.
-
-Windows에서 계산기를 열고 wJavis의 **요청 열기**로 받은 파일을 선택합니다. 파일을 받을 수 없으면 아래 [예제](skills/wook-javis/examples/calculator.wook.json)를 UTF-8로 저장해서 열어도 됩니다. 영어판 Windows라면 실제 창 제목에 맞춰 `window`를 바꾸세요.
+웹에서 붙여넣은 답변과 에이전트가 전달한 파일 모두 이 PC에서 확인합니다. 앱에서 GPT나 Claude API를 선택해 두었더라도 기본 명령으로 전환합니다. 코드 블록 하나 또는 JSON 객체 하나만 전달하세요.
 
 ```json
 {"version":1,"window":"계산기","action":"press","target":"7"}
@@ -222,7 +204,7 @@ $env:WOOK_FREEFALL_CLIENT = 'C:\Program Files\Freefall\bin\freefall-windows.exe'
 
 ## 문제가 생기면
 
-- **스킬이 보이지 않음** — 설치한 프로젝트에서 새 세션을 열어 보세요. 프로젝트 설치 기준으로 Codex는 `.agents/skills/wook-javis`, Claude Code는 `.claude/skills/wook-javis`를 확인합니다.
+- **스킬이 보이지 않음** — 설치 프로그램에서 필요한 스킬을 선택했는지 확인한 후 에이전트에서 새 세션을 여세요. 기존 프로젝트 안에 같은 이름의 스킬이 있다면 어느 쪽을 읽고 있는지 확인하세요.
 - **다른 창을 찾거나 미리보기가 만료됨** — 대상 창 하나만 보이도록 한 뒤 정확한 제목과 항목 이름을 확인합니다. 요청 파일은 **요청 열기**로 다시 여세요.
 - **클라우드 연결이 되지 않음** — 키를 설정한 PowerShell에서 앱을 직접 시작하세요. 스킬 실행 도우미는 API 키 3종을 제외하고 앱을 엽니다.
 
@@ -233,9 +215,9 @@ $env:WOOK_FREEFALL_CLIENT = 'C:\Program Files\Freefall\bin\freefall-windows.exe'
 - **서버 오류** — 모델 이름, 주소, 인증 및 JSON 응답 지원 여부를 확인합니다. 기본 명령 모드로 전환해 Windows 조작만 따로 점검할 수 있습니다.
 
 <a id="build"></a>
-## 소스 빌드 및 테스트
+## 개발자용 소스 빌드 및 테스트
 
-[.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)와 Git이 필요합니다.
+이 절은 소스 코드를 수정하거나 직접 빌드할 때만 필요합니다. [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)를 준비하세요. Git이 없다면 [소스 ZIP](https://github.com/parkhw328/wook-javis/archive/refs/heads/main.zip)을 풀고 저장소 폴더에서 `dotnet test`부터 실행합니다.
 
 ```powershell
 git clone https://github.com/parkhw328/wook-javis.git
@@ -251,6 +233,15 @@ Windows 데스크톱에서 Node.js를 준비한 뒤 아래 명령을 실행합�
 node --test tests/skill.test.mjs
 dotnet run --project tests/WookJavis.Windows.Tests -c Release -- artifacts/wjavis-win-x64/wJavis.exe
 ```
+
+설치 프로그램은 다음 두 명령으로 검증하고 빌드합니다. 첫 빌드에서 [Inno Setup](https://jrsoftware.org/inno-setup/downloads) 컴파일러를 받고 SHA-256과 Windows 서명을 확인한 뒤 `artifacts` 안에만 준비합니다. 테스트용 설치본은 임시 프로필을 쓰며 실제 계정의 시작 메뉴나 설치된 앱 목록을 바꾸지 않습니다.
+
+```powershell
+.\tests\Test-Setup.ps1
+.\packaging\Build-Setup.ps1
+```
+
+결과물은 `artifacts\setup\wJavis-Setup.exe`입니다. 기본 설치 경로의 스킬은 앱을 직접 실행합니다. 이전 버전이나 별도 경로에서 기존 Node.js 도우미를 계속 사용할 때만 `WOOK_JAVIS_EXE`와 [선택적 도우미](skills/wook-javis/scripts/wook-javis.mjs)를 사용하세요.
 
 ### 실제 모델 서버로 점검하기
 

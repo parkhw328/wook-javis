@@ -1,11 +1,9 @@
 using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
-using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using WookJavis.Core;
@@ -40,20 +38,10 @@ public partial class MainWindow : Window
         };
     }
 
-    [DllImport("dwmapi.dll")]
-    private static extern int DwmSetWindowAttribute(nint window, int attribute, ref int value, int size);
-
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
-        if (SystemParameters.HighContrast || !OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000)) return;
-        // Use native Windows 11 caption controls and snap layouts, with the app's background.
-        var handle = new WindowInteropHelper(this).Handle;
-        int dark = 1;
-        var color = ((SolidColorBrush)Background).Color;
-        int caption = color.R | color.G << 8 | color.B << 16;
-        DwmSetWindowAttribute(handle, 20, ref dark, sizeof(int));
-        DwmSetWindowAttribute(handle, 35, ref caption, sizeof(int));
+        App.StyleCaption(this);
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
@@ -102,12 +90,15 @@ public partial class MainWindow : Window
         if (picker.ShowDialog(this) == true) await PreviewRequestAsync(picker.FileName);
     }
 
-    private Task PreviewRequestAsync(string path) => Busy(async token =>
+    private async void OpenChatRequest(object sender, RoutedEventArgs e)
     {
-        // Imported files always stay on the local path, even after a cloud model was selected.
-        Engine.SelectedItem = Local;
-        Command.Clear();
-        Target.SelectedItem = null;
+        var dialog = new ChatRequestDialog { Owner = this };
+        if (dialog.ShowDialog() == true && dialog.Request is { } request)
+            await PreviewImportAsync(_ => Task.FromResult(request));
+    }
+
+    private Task PreviewRequestAsync(string path) => PreviewImportAsync(async token =>
+    {
         var fullPath = Path.GetFullPath(path);
         if (fullPath.StartsWith(@"\\") || fullPath.AsSpan(2).Contains(':')
             || !fullPath.EndsWith(".wook.json", StringComparison.OrdinalIgnoreCase))
@@ -116,7 +107,17 @@ public partial class MainWindow : Window
         int count;
         await using (var stream = File.OpenRead(fullPath))
             count = await stream.ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, cancellationToken: token);
-        var request = SkillRequest.Parse(buffer.AsMemory(0, count));
+        return SkillRequest.Parse(buffer.AsMemory(0, count));
+    });
+
+    private Task PreviewImportAsync(Func<CancellationToken, Task<SkillRequest>> read) => Busy(async token =>
+    {
+        // Files and pasted requests both stay local, including when a cloud model was selected.
+        Engine.SelectedItem = Local;
+        var request = await read(token);
+        token.ThrowIfCancellationRequested();
+        Command.Clear();
+        Target.SelectedItem = null;
         var windows = AvailableWindows();
         Target.ItemsSource = windows;
         var window = request.Resolve(windows);
@@ -206,7 +207,7 @@ public partial class MainWindow : Window
         using var source = new CancellationTokenSource();
         operation = source;
         dispatching = applying;
-        Options.IsEnabled = Import.IsEnabled = Examples.IsEnabled = Install.IsEnabled = false;
+        Options.IsEnabled = Import.IsEnabled = ChatRequest.IsEnabled = Examples.IsEnabled = Install.IsEnabled = false;
         Mic.IsEnabled = OpenWave.IsEnabled = Preview.IsEnabled = Command.IsEnabled = false;
         Reset("잠시만 기다려 주세요.");
         try { await work(source.Token); }
@@ -236,7 +237,7 @@ public partial class MainWindow : Window
         {
             operation = null;
             dispatching = false;
-            Options.IsEnabled = Import.IsEnabled = Examples.IsEnabled = Install.IsEnabled = true;
+            Options.IsEnabled = Import.IsEnabled = ChatRequest.IsEnabled = Examples.IsEnabled = Install.IsEnabled = true;
             Preview.IsEnabled = Command.IsEnabled = true;
             Ready();
             UpdateShortcut();
