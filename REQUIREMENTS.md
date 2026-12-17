@@ -9,7 +9,7 @@
 | Windows 앱 사용 | Windows 11 x64, 일반 사용자 세션. `wJavis.exe` 한 파일에 .NET과 Windows x64 음성 라이브러리를 포함한다. 키보드 입력과 기본 명령은 별도 모델 없이 사용할 수 있다. |
 | 음성 입력 | 마이크 권한 또는 지원하는 WAV 파일, AVX2·FMA·F16C 지원 CPU, Visual C++ x64 재배포 패키지, Whisper small 다국어 Q5_1 모델 약 190 MB |
 | 소스 빌드와 공통 테스트 | .NET 10 SDK, 최초 복원 시 NuGet 패키지 접근 |
-| 일반 설치와 스킬 | Windows 11 x64에서 `wJavis-Setup.exe`를 실행한다. 현재 사용자에게만 설치하며 Codex와 Claude Code 스킬은 선택 사항이다. 앱 및 기본 경로의 스킬에 Git, npm, Node.js, 별도 .NET 설치가 필요 없다. |
+| 일반 설치와 스킬 | Windows 11 x64에서 [설치 파일](https://github.com/parkhw328/wook-javis/releases/latest/download/wJavis-Setup.exe)을 받아 실행한다. 현재 사용자에게만 설치하며 Codex와 Claude Code 스킬은 선택 사항이다. GitHub 로그인, Git, npm, Node.js, 별도 .NET 설치가 필요 없다. |
 | 개발자용 도구 | 기존 Node.js 도우미의 호환성 검사에는 Node.js가 필요하다. 설치 파일을 만들 때만 Windows에서 Inno Setup을 사용한다. |
 | 로컬 모델 테스트 | Linux에서 .NET 10 SDK와 시험할 Ollama 또는 vLLM의 OpenAI 호환 Chat Completions 서버. 모의 화면을 사용하므로 마이크, Whisper, Windows 세션 없이도 실행된다. |
 | 선택적 클라우드 연결 | OpenAI는 `OPENAI_API_KEY`, Anthropic은 `ANTHROPIC_API_KEY`를 사용한다. 모델별 설정은 [모델 연결 안내](README.md#models)를 따른다. |
@@ -18,6 +18,7 @@
 
 | 기능 | 검증할 동작 | 확인 위치 |
 | --- | --- | --- |
+| 공개 배포 | 로그아웃 상태에서 최신 설치 파일과 ZIP 2개를 내려받고 같은 릴리스의 `SHA256SUMS.txt` 및 배포 원본과 대조한다. | [공개 릴리스](https://github.com/parkhw328/wook-javis/releases/latest) |
 | 간편 설치 | 앱 단독, 선택한 스킬만 설치, 재설치 전 백업·해시 대조, 백업 불가 시 중단, 제거 후 개인 파일 보존을 검사한다. | `tests/Test-Setup.ps1` |
 | 웹 채팅 | 직접 붙여넣은 JSON 객체 또는 코드 블록 하나를 기존 요청 검증기로 전달한다. 추가 문구·승인 필드·복수 요청을 거부하며 원격 모델을 호출하지 않는다. | `SkillRequestTests`, Windows 테스트 창 |
 | 앱과 스킬 | 실행 파일 속성, 창 제목과 스킬 표시는 wJavis다. 스킬 ID는 `wook-javis`이고 새 실행 파일을 우선 탐색한다. 이전 `WookJavis.exe` 경로도 지원한다. | `skill.test.mjs`, Windows 테스트 창 |

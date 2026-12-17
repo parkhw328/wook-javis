@@ -21,6 +21,12 @@ Windows PC와 별도 Windows VM은 다른 작업자가 사용 중일 수 있다.
 
 ## 작업 기록
 
+### 2026-12-17 · Windows · 첫 공개 릴리스
+
+- [wJavis v0.4.0](https://github.com/parkhw328/wook-javis/releases/tag/v0.4.0)은 [Windows 검사를 통과한](https://github.com/parkhw328/wook-javis/actions/runs/49960803951) `5fdc603`을 가리킨다. 이 PC에서 설치를 검증한 파일, 무설치 ZIP, 스킬 ZIP과 SHA-256 목록을 게시했다.
+- 비로그인 상태로 최신 릴리스 링크에서 파일 4개를 다시 내려받아 원본과 일치하는지 확인했다. 설치 파일과 앱은 코드 서명 전이다. README에 바로 받기 링크와 파일 확인 방법을 추가했다.
+- 다음 릴리스에서도 설치 파일 이름 `wJavis-Setup.exe`와 ZIP 두 개의 이름을 유지하고 SHA-256 목록을 같은 버전의 파일로 갱신한다.
+
 ### 2026-12-17 · Windows · wJavis 0.4.0 간편 설치
 
 - 한국어 설치 파일 `wJavis-Setup.exe`로 현재 사용자에게 앱과 바로가기를 설치한다. Codex·Claude Code 스킬은 각각 선택한다. 스킬은 기본 설치 경로의 앱을 직접 열며 기존 Node.js 실행 도우미도 지원한다. Git과 개발용 런타임은 일반 설치에 필요 없다.

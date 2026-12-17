@@ -14,11 +14,11 @@
 
 ## Windows에서 바로 시작하기
 
-**[Windows 설치 파일 받기](https://github.com/parkhw328/wook-javis/actions/workflows/windows.yml)** · [공개 배포 목록](https://github.com/parkhw328/wook-javis/releases)
+**[Windows 11 x64 설치 파일 받기 · wJavis-Setup.exe](https://github.com/parkhw328/wook-javis/releases/latest/download/wJavis-Setup.exe)** · [릴리스 안내](https://github.com/parkhw328/wook-javis/releases/latest)
 
-GitHub에 로그인한 뒤 최근 성공한 **main** 빌드의 **Artifacts → wJavis-Setup**을 받으세요. ZIP을 풀면 설치 파일이 나옵니다. 이미 설치 파일을 전달받았다면 바로 실행하세요.
+**설치 파일 하나만 있으면 됩니다.** GitHub 로그인 없이 바로 받을 수 있습니다. Git, Node.js, .NET을 따로 설치할 필요가 없습니다. 처음에는 마이크나 API 키 없이 계산기 화면을 읽어 보세요.
 
-Windows 11 x64용입니다. **설치 파일 하나만 있으면 됩니다.** Git, Node.js, .NET을 따로 설치하거나 터미널을 열 필요가 없습니다. 처음에는 마이크나 API 키 없이 계산기 화면을 읽어 보세요.
+0.4.0은 코드 서명이 없어 Windows에서 게시자 확인 경고가 표시될 수 있습니다. [파일 확인 방법](#verify-download)을 참고하세요.
 
 1. **wJavis-Setup.exe**를 열고 **설치 시작**을 누르세요. ChatGPT 웹 사용자는 기본 설정 그대로 진행하세요. Codex나 Claude Code를 쓰면 원하는 스킬을 체크하세요.
 2. 설치가 끝나면 **wJavis**와 Windows **계산기**를 엽니다.
@@ -30,12 +30,27 @@ Windows 11 x64용입니다. **설치 파일 하나만 있으면 됩니다.** Git
 </p>
 
 <details>
-<summary>설치 파일을 찾거나 업데이트·제거하려면</summary>
+<summary>업데이트, 제거, 무설치 버전</summary>
 
-- 공개 릴리스가 있으면 **Releases → Assets**에서도 `wJavis-Setup.exe`를 받을 수 있습니다. 현재 빌드에는 코드 서명이 없습니다.
 - 설치 프로그램은 현재 Windows 계정에만 설치합니다. 시작 메뉴에서 **wJavis**를 찾을 수 있습니다. 설치 위치는 `%LOCALAPPDATA%\wJavis`입니다. 업데이트할 때는 앱을 닫은 뒤 새 설치 파일을 실행하세요.
 - **설정 → 앱 → 설치된 앱 → wJavis → 제거**로 삭제합니다. 설치 프로그램이 추가한 스킬 파일도 삭제되므로 따로 편집했다면 먼저 보관하세요. 이전 스킬 백업과 음성 모델은 남습니다.
-- 설치를 원하지 않으면 **wJavis-win-x64** ZIP을 풀고 **wJavis.exe**를 실행하세요. 처음 실행할 때 구성 요소를 임시 폴더에 푸느라 몇 초가 걸릴 수 있습니다.
+- 설치를 원하지 않으면 [무설치 ZIP](https://github.com/parkhw328/wook-javis/releases/latest/download/wJavis-win-x64.zip)을 풀고 **wJavis.exe**를 실행하세요. 처음 실행할 때 구성 요소를 임시 폴더에 푸느라 몇 초가 걸릴 수 있습니다.
+
+</details>
+
+<a id="verify-download"></a>
+<details>
+<summary>다운로드한 파일 확인하기</summary>
+
+[최신 버전의 SHA-256 목록](https://github.com/parkhw328/wook-javis/releases/latest/download/SHA256SUMS.txt)을 여세요. 이전 버전은 [릴리스 목록](https://github.com/parkhw328/wook-javis/releases)에서 해당 버전의 **SHA256SUMS.txt**를 받으세요.
+
+파일이 있는 폴더에서 PowerShell을 열고 다음 명령으로 설치 파일의 해시를 확인하세요.
+
+```powershell
+Get-FileHash -Algorithm SHA256 -LiteralPath .\wJavis-Setup.exe | Select-Object -ExpandProperty Hash
+```
+
+대소문자를 무시하고 같은 파일명 옆의 64자리 값과 비교하세요. 값이 다르면 실행하지 마세요. 해시가 일치하면 게시된 파일과 내용이 같다는 뜻입니다. 게시자의 신원을 확인하려면 코드 서명이 필요합니다.
 
 </details>
 
@@ -65,7 +80,7 @@ Windows 11 x64용입니다. **설치 파일 하나만 있으면 됩니다.** Git
 2. 채팅에 안내문을 붙이고 “계산기 창에서 7 버튼을 눌러 줘”처럼 창 이름과 원하는 동작을 덧붙여 보냅니다. 비밀번호나 API 키는 적지 마세요.
 3. 답변의 코드만 복사해 wJavis에서 **붙여넣기 → 미리보기**를 누르세요. 대상 앱에서 어떤 일이 일어날지 직접 확인하세요.
 
-채팅 없이 연습하려면 계산기를 열고 **AI 답변 붙여넣기 → 계산기 예시 → 미리보기**를 누르세요. 영어판 Windows라면 창 이름을 실제 제목으로 바꾸세요. 이미 받은 `.wook.json` 파일은 **요청 열기**로 읽을 수 있습니다. 채팅 서비스가 스킬 업로드를 지원한다면 [스킬 파일](skills/wook-javis/SKILL.md) 또는 배포한 **wJavis-skill** ZIP을 사용할 수도 있습니다.
+채팅 없이 연습하려면 계산기를 열고 **AI 답변 붙여넣기 → 계산기 예시 → 미리보기**를 누르세요. 영어판 Windows라면 창 이름을 실제 제목으로 바꾸세요. 이미 받은 `.wook.json` 파일은 **요청 열기**로 읽을 수 있습니다. 채팅 서비스가 스킬 업로드를 지원한다면 [스킬 파일](skills/wook-javis/SKILL.md) 또는 [스킬 ZIP](https://github.com/parkhw328/wook-javis/releases/latest/download/wJavis-skill.zip)을 사용할 수도 있습니다.
 
 ### Codex 또는 Claude Code
 
