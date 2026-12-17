@@ -4,20 +4,23 @@ using WookJavis.Core;
 // Opt-in only. Never capture a real window, dispatch actions or fall back to a different provider.
 ChatProvider? selected = args switch
 {
-    ["ollama"] => ChatProvider.Ollama,
-    ["vllm"] => ChatProvider.Compatible,
+    ["ollama", ..] => ChatProvider.Ollama,
+    ["vllm", ..] => ChatProvider.Compatible,
     ["openai"] => ChatProvider.OpenAI,
     ["anthropic"] => ChatProvider.Anthropic,
     _ => null
 };
-if (selected is not { } provider)
+if (selected is not { } provider || args is not ([_] or [_, "--suite"] or [_, "--ask", _]))
 {
     Console.Error.WriteLine("Usage: dotnet run --project tests/WookJavis.ModelCheck -- ollama|vllm|openai|anthropic");
+    Console.Error.WriteLine("Local only: ollama|vllm --suite or ollama|vllm --ask \"질문\"");
     return 2;
 }
 
 var engine = args[0];
 var (address, model) = ChatPlanner.Settings(provider);
+if (args.Length > 1)
+    return await LocalChecks.RunAsync(provider, address, model, args.Length == 3 ? args[2] : null);
 
 var seven = new Item(3, "seven", Role.Button, "7");
 var field = new Item(4, "name", Role.Field, "이름", "이전 값");

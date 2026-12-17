@@ -258,6 +258,19 @@ dotnet run --project tests/WookJavis.ModelCheck -c Release -- vllm
 
 GPT와 Claude는 [모델 연결](#models)의 키 환경 변수를 설정한 뒤 마지막 인수를 각각 `openai` 또는 `anthropic`으로 바꾸세요. 실제 API 호출이 최대 3회 발생하며 요금이 부과될 수 있습니다. 기본 자동 테스트에서는 모델 서버를 호출하지 않습니다.
 
+### Linux에서 로컬 모델에 직접 질문하기
+
+로컬 서버에서는 `--suite`로 한국어 11건을 검사하거나 `--ask`로 한 문장을 시험할 수 있습니다. 두 옵션은 루프백 주소에서만 동작합니다. 실행 중인 서버에 맞게 `ollama` 또는 `vllm`을 고르세요.
+
+```sh
+dotnet run --project tests/WookJavis.ModelCheck -c Release -- ollama --suite
+dotnet run --project tests/WookJavis.ModelCheck -c Release -- vllm --ask "이 창에서 선택할 수 있는 버튼은 몇 번이야?"
+```
+
+이 모의 화면에는 7·8 버튼과 이름 입력칸이 있습니다. `--suite`는 표시값을 바꿔 가며 답변을 대조하고 모델 질의 9건과 앱 자체 처리 2건을 구분합니다. `--ask`는 표시값 0인 화면에서 제안과 모델 요청 횟수를 출력합니다. 두 옵션 모두 실제 Windows 창을 조작하지 않습니다.
+
+[실행 요건과 통과 기준](https://github.com/parkhw328/wook-javis/blob/main/REQUIREMENTS.md#checks) · [작업 분담과 기록](https://github.com/parkhw328/wook-javis/blob/main/AGENTS.md) · [개발 규칙](https://github.com/parkhw328/wook-javis/blob/main/RULES.md)
+
 ### 합성 음성으로 점검하기
 
 한국어 데스크톱 음성과 Whisper 모델이 설치된 PC에서 Windows PowerShell로 실행하세요. 첫 명령은 `artifacts/voice-samples`에 WAV 예제 5개를 만들며 같은 이름의 예제는 덮어씁니다. 두 번째 명령은 실제 로컬 Whisper로 받아쓴 결과를 테스트용 항목과 대조합니다. 마이크를 열거나 Windows 버튼을 누르지 않습니다.
