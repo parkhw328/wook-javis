@@ -6,10 +6,10 @@
 
 | 작업 | 필요한 환경 |
 | --- | --- |
-| Windows 앱 사용 | Windows 11 x64, 일반 사용자 세션. 배포 ZIP에는 .NET 런타임이 포함된다. 키보드 입력과 기본 명령은 별도 모델 없이 사용할 수 있다. |
+| Windows 앱 사용 | Windows 11 x64, 일반 사용자 세션. `wJavis.exe` 한 파일에 .NET과 Windows x64 음성 라이브러리를 포함한다. 키보드 입력과 기본 명령은 별도 모델 없이 사용할 수 있다. |
 | 음성 입력 | 마이크 권한 또는 지원하는 WAV 파일, AVX2·FMA·F16C 지원 CPU, Visual C++ x64 재배포 패키지, Whisper small 다국어 Q5_1 모델 약 190 MB |
 | 소스 빌드와 공통 테스트 | .NET 10 SDK, 최초 복원 시 NuGet 패키지 접근 |
-| 스킬 설치와 실행 도우미 | Git 및 Node.js와 npm. Windows에서 미리보기를 열려면 Wook Javis 앱도 필요하다. 파일을 직접 여는 경우에는 Node.js가 필요 없다. |
+| 스킬 설치와 실행 도우미 | Git 및 Node.js와 npm. Windows에서 미리보기를 열려면 wJavis 앱도 필요하다. 파일을 직접 여는 경우에는 Node.js가 필요 없다. |
 | 로컬 모델 테스트 | Linux에서 .NET 10 SDK와 시험할 Ollama 또는 vLLM의 OpenAI 호환 Chat Completions 서버. 모의 화면을 사용하므로 마이크, Whisper, Windows 세션 없이도 실행된다. |
 | 선택적 클라우드 연결 | OpenAI는 `OPENAI_API_KEY`, Anthropic은 `ANTHROPIC_API_KEY`를 사용한다. 모델별 설정은 [모델 연결 안내](README.md#models)를 따른다. |
 
@@ -17,6 +17,8 @@
 
 | 기능 | 검증할 동작 | 확인 위치 |
 | --- | --- | --- |
+| 앱과 스킬 | 실행 파일 속성, 창 제목과 스킬 표시는 wJavis다. 스킬 ID는 `wook-javis`이고 새 실행 파일을 우선 탐색한다. 이전 `WookJavis.exe` 경로도 지원한다. | `skill.test.mjs`, Windows 테스트 창 |
+| 미리보기 | 기본 명령 예시는 입력칸만 채운다. Ctrl + Enter는 미리보기만 열고 Esc는 열린 목록을 먼저 닫는다. 실행 제안에는 남은 시간을 표시한다. | Windows 앱, `CoreTests`, `WookJavis.Windows.Tests` |
 | 음성·직접 입력 | 녹음은 최대 15초다. 인식한 문장은 미리보기 전에 편집할 수 있다. 빈 입력, 제어 문자, 500자를 넘는 명령을 거부한다. | `Speech`, `Planner`, Windows 마이크 |
 | WAV 입력 | 로컬 16 kHz, 16비트 모노 PCM WAV 파일을 최대 15초, 1 MiB까지 사용한다. 인식 후 직접 미리보기를 요청한다. | `SpeechTests`, Windows 합성 음성 검사 |
 | 명령 해석 | 기본 명령은 이 PC에서 처리한다. 모델 응답은 버튼 한 개, 입력칸 한 개 또는 답변 하나여야 한다. 잘린 응답과 임의의 입력 문구를 거부한다. | `CoreTests`, `ProviderTests` |
@@ -78,8 +80,8 @@ dotnet run --project tests/WookJavis.ModelCheck -c Release -- ollama --ask "이 
 Windows 데스크톱의 저장소 루트에서 실행한다. 스킬 실행 도우미 검증에 Node.js가 필요하다.
 
 ```powershell
-dotnet publish src/WookJavis.Windows -c Release -r win-x64 --self-contained true -o artifacts/win-x64
-dotnet run --project tests/WookJavis.Windows.Tests -c Release -- artifacts/win-x64/WookJavis.exe
+dotnet publish src/WookJavis.Windows -c Release -r win-x64 --self-contained true -o artifacts/wjavis-win-x64
+dotnet run --project tests/WookJavis.Windows.Tests -c Release -- artifacts/wjavis-win-x64/wJavis.exe
 ```
 
 [Windows 자동 검증](.github/workflows/windows.yml)은 공통 테스트와 테스트 창의 동작을 검사한다. 사용자 PC의 실제 마이크, 개별 앱 접근성, 실제 모델 서버의 답변은 별도로 확인한다.

@@ -1,8 +1,12 @@
 using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
+using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Threading;
 using WookJavis.Core;
 
@@ -14,7 +18,7 @@ public partial class MainWindow : Window
     private readonly HttpClient chat = ChatPlanner.CreateClient();
     private readonly string file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "WookJavis", "Models", Speech.FileName);
-    private readonly DispatcherTimer expiry = new() { Interval = TimeSpan.FromSeconds(30) };
+    private readonly DispatcherTimer expiry = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private readonly DispatcherTimer meter = new() { Interval = TimeSpan.FromMilliseconds(80) };
     private readonly Stopwatch recordingClock = new();
     private Approval? pending;
@@ -26,13 +30,30 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        expiry.Tick += (_, _) => Reset("미리보기가 만료됐습니다. 다시 확인하세요.");
+        Height = Math.Min(Height, SystemParameters.WorkArea.Height);
+        expiry.Tick += (_, _) => UpdateCountdown();
         meter.Tick += (_, _) =>
         {
             Volume.Value = Math.Min(1, (microphone?.Peak ?? 0) * 4);
             MicHelp.Text = $"듣고 있어요   {recordingClock.Elapsed.TotalSeconds:0.0} / {Speech.MaxSeconds}초   ·   Esc 취소";
             if (recordingClock.Elapsed.TotalSeconds >= Speech.MaxSeconds) StopMic();
         };
+    }
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(nint window, int attribute, ref int value, int size);
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        if (SystemParameters.HighContrast || !OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000)) return;
+        // Use native Windows 11 caption controls and snap layouts, with the app's background.
+        var handle = new WindowInteropHelper(this).Handle;
+        int dark = 1;
+        var color = ((SolidColorBrush)Background).Color;
+        int caption = color.R | color.G << 8 | color.B << 16;
+        DwmSetWindowAttribute(handle, 20, ref dark, sizeof(int));
+        DwmSetWindowAttribute(handle, 35, ref caption, sizeof(int));
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
@@ -47,8 +68,8 @@ public partial class MainWindow : Window
     private void Ready()
     {
         bool installed = File.Exists(file);
-        ModelStatus.Text = installed ? "Whisper small  ·  한국어  ·  음성은 이 PC에서 처리합니다."
-            : "먼저 직접 입력해 보세요. 음성은 모델을 한 번 받으면 쓸 수 있습니다. (약 190 MB)";
+        ModelStatus.Text = installed ? "Whisper small   ·   한국어   ·   이 PC에서 음성 인식"
+            : "Whisper small   ·   음성 모델 설치 필요 (약 190 MB)";
         Install.Content = installed ? "모델 다시 받기" : "Whisper 받기";
         OpenWave.IsEnabled = installed;
         Mic.IsEnabled = installed && hasMicrophone && Target.SelectedItem != null;
@@ -64,18 +85,19 @@ public partial class MainWindow : Window
         hasMicrophone = Microphone.Available;
         Target.ItemsSource = AvailableWindows();
         Target.SelectedItem = selected;
-        Reset(Target.SelectedItem == null ? "조작할 창을 선택하세요. 최소화된 창은 목록에서 빠집니다." : "대상 창을 확인하세요.");
+        Reset(Target.SelectedItem == null ? "대상 창을 선택하세요. 최소화된 창은 목록에 표시되지 않습니다." : "대상 창을 확인하세요.");
         Ready();
     }
 
     private static WindowKey[] AvailableWindows() => WindowsDesktop.Windows()
-        .Where(w => !w.Executable.Equals("WookJavis", StringComparison.OrdinalIgnoreCase)).ToArray();
+        .Where(w => !w.Executable.Equals("wJavis", StringComparison.OrdinalIgnoreCase)
+            && !w.Executable.Equals("WookJavis", StringComparison.OrdinalIgnoreCase)).ToArray();
 
     private async void OpenRequest(object sender, RoutedEventArgs e)
     {
         var picker = new Microsoft.Win32.OpenFileDialog
         {
-            Title = "AI 요청 미리보기", Filter = "Wook Javis 요청 (*.wook.json)|*.wook.json"
+            Title = "AI 요청 미리보기", Filter = "wJavis 요청 (*.wook.json)|*.wook.json"
         };
         if (picker.ShowDialog(this) == true) await PreviewRequestAsync(picker.FileName);
     }
@@ -117,10 +139,16 @@ public partial class MainWindow : Window
         bool showServer = cloud || engine == Ollama || engine == Vllm;
         ServerSettings.Visibility = showServer ? Visibility.Visible : Visibility.Collapsed;
         Address.IsReadOnly = cloud;
+        ScopeIcon.Data = (Geometry)FindResource(engine == Local ? "ShieldIcon" : "CloudIcon");
+        ScopeIcon.Stroke = (Brush)FindResource(engine == Local ? "Aqua" : "Amber");
+        // These exact examples are handled by the built-in interpreter, even with a model selected.
+        Examples.Visibility = engine == Local ? Visibility.Visible : Visibility.Collapsed;
+        CommandHint.Text = engine == Freefall ? "선택한 창에 대해 질문하세요"
+            : engine == Local ? "명령을 입력하거나 음성으로 말해 보세요" : "명령을 입력하거나 화면에 대해 질문하세요";
         if (showServer) (Address.Text, Model.Text) = ChatPlanner.Settings(SelectedProvider());
         Disclosure.Text = engine switch
         {
-            _ when engine == Local => "선택한 창의 접근성 정보를 이 PC에서만 읽습니다.",
+            _ when engine == Local => "선택한 창의 정보는 이 PC에서만 처리합니다.",
             _ when engine == Freefall => "미리보기 시 대상 앱의 화면과 질문을 Freefall 서버에 보냅니다. 앱 단위로 공유됩니다.",
             _ when cloud => $"미리보기 시 명령과 창의 항목 이름·문구를 {(engine == OpenAI ? "OpenAI" : "Anthropic")}에 보냅니다. API 요금이 발생할 수 있습니다.",
             _ => "미리보기 시 명령과 창에 보이는 항목 이름·문구를 위 서버로 보냅니다. 주소와 내용을 확인하세요."
@@ -128,12 +156,22 @@ public partial class MainWindow : Window
         Changed(sender, e);
     }
 
+    private void FillExample(object sender, RoutedEventArgs e)
+    {
+        if (operation != null || sender is not Button { Content: string text }) return;
+        Command.Text = text;
+        Command.Focus();
+        Command.CaretIndex = text.Length;
+    }
+
     private void Changed(object sender, RoutedEventArgs e)
     {
         if (!IsLoaded) return;
         if (operation == null)
         {
-            Reset(Target.SelectedItem == null ? "대상 창을 선택하세요." : "명령을 입력한 다음 미리보기를 누르세요.");
+            Reset(Target.SelectedItem == null ? "대상 창을 선택하세요."
+                : string.IsNullOrWhiteSpace(Command.Text) ? "명령을 입력한 다음 미리보기를 누르세요."
+                : "대상 창과 명령을 확인한 뒤 미리보기를 누르세요.");
             Ready();
         }
     }
@@ -146,10 +184,20 @@ public partial class MainWindow : Window
         ShowStatus("준비", message);
     }
 
-    private void ShowStatus(string title, string detail)
+    private void ShowStatus(string title, string detail, string? tone = null)
     {
+        State.Foreground = (Brush)FindResource(tone ?? (operation == null ? "Aqua" : "Lilac"));
         State.Text = title;
         Detail.Text = detail;
+        UpdateShortcut();
+    }
+
+    private void UpdateShortcut()
+    {
+        bool cancel = pending != null || operation != null;
+        Shortcut.Visibility = dispatching ? Visibility.Collapsed : Visibility.Visible;
+        ShortcutKey.Text = cancel ? "Esc" : "Ctrl + Enter";
+        ShortcutAction.Text = cancel ? "취소" : "미리보기";
     }
 
     private async Task Busy(Func<CancellationToken, Task> work, bool applying = false)
@@ -158,7 +206,8 @@ public partial class MainWindow : Window
         using var source = new CancellationTokenSource();
         operation = source;
         dispatching = applying;
-        Options.IsEnabled = Install.IsEnabled = Mic.IsEnabled = OpenWave.IsEnabled = Preview.IsEnabled = Command.IsEnabled = false;
+        Options.IsEnabled = Import.IsEnabled = Examples.IsEnabled = Install.IsEnabled = false;
+        Mic.IsEnabled = OpenWave.IsEnabled = Preview.IsEnabled = Command.IsEnabled = false;
         Reset("잠시만 기다려 주세요.");
         try { await work(source.Token); }
         catch (OperationCanceledException)
@@ -181,14 +230,17 @@ public partial class MainWindow : Window
                 _ => $"작업을 처리하지 못했습니다. ({ex.GetType().Name})"
             };
             ShowStatus(applying ? "실행 결과 확인 필요" : "확인 필요", reason +
-                (applying ? "\n대상 창을 직접 확인하세요. 자동으로 재시도하지 않습니다." : ""));
+                (applying ? "\n대상 창을 직접 확인하세요. 자동으로 재시도하지 않습니다." : ""), "Amber");
         }
         finally
         {
             operation = null;
             dispatching = false;
-            Options.IsEnabled = Install.IsEnabled = Preview.IsEnabled = Command.IsEnabled = true;
+            Options.IsEnabled = Import.IsEnabled = Examples.IsEnabled = Install.IsEnabled = true;
+            Preview.IsEnabled = Command.IsEnabled = true;
             Ready();
+            UpdateShortcut();
+            if (IsLoaded) Result.BringIntoView();
         }
     }
 
@@ -230,6 +282,7 @@ public partial class MainWindow : Window
                     ShowStatus("녹음 중", "한 문장으로 말한 뒤 녹음 종료를 누르세요.");
                     Mic.IsEnabled = true;
                     Mic.Content = "녹음 종료";
+                    Mic.Tag = FindResource("StopIcon");
                     Volume.Visibility = Visibility.Visible;
                     capture.Start();
                     recordingClock.Restart();
@@ -243,6 +296,7 @@ public partial class MainWindow : Window
                     meter.Stop();
                     Mic.IsEnabled = false;
                     Mic.Content = "녹음 시작";
+                    Mic.Tag = FindResource("MicIcon");
                     Volume.Visibility = Visibility.Collapsed;
                 }
             }
@@ -302,12 +356,21 @@ public partial class MainWindow : Window
 
     private void Present(Snapshot screen, Plan plan, string title)
     {
-        if (plan.Target == null) { ShowStatus("답변", plan.Message); return; }
+        if (plan.Target == null) { ShowStatus("답변", plan.Message, "Aqua"); return; }
         pending = new Approval(screen, plan);
-        ShowStatus(title, $"{screen.Window}\n{plan.Message}");
+        ShowStatus(title, $"{screen.Window}\n{plan.Message}", "Amber");
         Review.Visibility = Visibility.Visible;
+        UpdateCountdown();
         expiry.Start();
         Review.BringIntoView();
+    }
+
+    private void UpdateCountdown()
+    {
+        if (pending == null) return;
+        int seconds = pending.SecondsRemaining;
+        if (seconds == 0) Reset("미리보기가 만료됐습니다. 다시 확인하세요.");
+        else Countdown.Text = $"{seconds}초 후 만료";
     }
 
     private async void Apply(object sender, RoutedEventArgs e)
@@ -318,7 +381,8 @@ public partial class MainWindow : Window
         {
             ShowStatus("실행 중", "대상과 입력값을 다시 확인하고 한 번만 요청합니다.");
             var receipt = await Task.Run(() => ticket.ApplyAsync(desktop, token), token);
-            ShowStatus(receipt.Verified ? "확인 완료" : "결과 확인 필요", receipt.Message);
+            ShowStatus(receipt.Verified ? "확인 완료" : "결과 확인 필요", receipt.Message,
+                receipt.Verified ? "Aqua" : "Amber");
         }, applying: true);
     }
 
@@ -331,7 +395,18 @@ public partial class MainWindow : Window
 
     private void KeyPressed(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape) { e.Handled = true; Discard(sender, e); }
+        // Let ComboBox handle Escape and Enter before considering window shortcuts.
+        if (Target.IsDropDownOpen || Engine.IsDropDownOpen) return;
+        if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            e.Handled = true;
+            if (!e.IsRepeat && Preview.IsEnabled && pending == null) PreviewCommand(sender, e);
+        }
+        if (e.Key == Key.Escape && (operation != null || pending != null))
+        {
+            e.Handled = true;
+            if (!e.IsRepeat) Discard(sender, e);
+        }
         if (e.Key == Key.Space && Keyboard.Modifiers == ModifierKeys.Control)
         {
             e.Handled = true;

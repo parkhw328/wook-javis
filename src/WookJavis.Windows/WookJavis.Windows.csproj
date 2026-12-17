@@ -3,13 +3,24 @@
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
     <OutputType>WinExe</OutputType>
-    <AssemblyName>WookJavis</AssemblyName>
-    <ApplicationIcon>../../assets/wook-javis.ico</ApplicationIcon>
+    <AssemblyName>wJavis</AssemblyName>
+    <RootNamespace>WookJavis.Windows</RootNamespace>
+    <AssemblyTitle>wJavis</AssemblyTitle>
+    <Description>Windows 음성 에이전트</Description>
+    <ApplicationIcon>../../assets/wjavis.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' == 'win-x64' and '$(SelfContained)' == 'true'">
+    <PublishSingleFile>true</PublishSingleFile>
+    <!-- Whisper resolves its native libraries relative to the extracted application. -->
+    <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>none</DebugType>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../WookJavis.Core/WookJavis.Core.csproj" />
     <PackageReference Include="NAudio.WinMM" Version="2.2.1" />
-    <Resource Include="../../assets/wook-javis.png" Link="logo.png" />
+    <Resource Include="../../assets/wjavis.png" Link="logo.png" />
+    <Resource Include="../../assets/wjavis.ico" Link="wjavis.ico" />
   </ItemGroup>
 </Project>

@@ -22,21 +22,24 @@ jobs:
       - run: dotnet test tests/WookJavis.Tests -c Release
       - run: dotnet build tests/WookJavis.ModelCheck -c Release
       - run: node --test tests/skill.test.mjs
-      - run: dotnet publish src/WookJavis.Windows -c Release -r win-x64 --self-contained true -p:DebugType=None -o artifacts/win-x64
+      - run: dotnet publish src/WookJavis.Windows -c Release -r win-x64 --self-contained true -p:DebugType=None -o artifacts/wjavis-win-x64
       - name: Test Windows UI Automation, desktop startup and the agent preview
-        run: dotnet run --project tests/WookJavis.Windows.Tests -c Release -- artifacts/win-x64/WookJavis.exe
+        run: dotnet run --project tests/WookJavis.Windows.Tests -c Release -- artifacts/wjavis-win-x64/wJavis.exe
       - name: Include user guide and licensing
         run: |
-          Copy-Item README.md,LICENSE,THIRD-PARTY-NOTICES.md -Destination artifacts/win-x64
-          Copy-Item assets -Destination artifacts/win-x64 -Recurse
-          Copy-Item skills -Destination artifacts/win-x64 -Recurse
+          $out = "artifacts/wjavis-win-x64"
+          if (Get-ChildItem -Path $out -Recurse -File -Include *.dll,*.so,*.dylib) { throw "Runtime files outside wJavis.exe" }
+          Copy-Item README.md,LICENSE,THIRD-PARTY-NOTICES.md -Destination $out
+          New-Item -ItemType Directory -Path "$out/assets"
+          Copy-Item assets/wjavis.png,assets/wjavis-preview.png,assets/wjavis.svg,assets/wjavis.ico -Destination "$out/assets"
+          Copy-Item skills -Destination $out -Recurse
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: WookJavis-win-x64
-          path: artifacts/win-x64/
+          name: wJavis-win-x64
+          path: artifacts/wjavis-win-x64/
           if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: wook-javis-skill
+          name: wJavis-skill
           path: skills/
           if-no-files-found: error

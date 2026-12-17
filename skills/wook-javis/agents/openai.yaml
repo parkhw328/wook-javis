@@ -1,4 +1,7 @@
 interface:
-  display_name: "Wook Javis"
-  short_description: "Prepare one Windows action for review in Wook Javis"
-  default_prompt: "Use $wook-javis to preview pressing 7 in the 계산기 window."
+  display_name: "wJavis"
+  short_description: "Windows 창의 버튼 클릭, 텍스트 입력, 화면 읽기를 미리 확인합니다"
+  icon_small: "./assets/wjavis-small.png"
+  icon_large: "./assets/wjavis.png"
+  brand_color: "#8065F6"
+  default_prompt: "$wook-javis 계산기 창의 7 버튼을 누르는 미리보기를 열어 줘."

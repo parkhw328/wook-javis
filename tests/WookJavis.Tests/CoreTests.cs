@@ -95,7 +95,11 @@ public class CoreTests
         var time = new Clock();
         var desktop = new Fake();
         var ticket = new Approval(View, Plan.ForButton(Button), time);
-        time.Seconds = 31;
+        Assert.Equal(30, ticket.SecondsRemaining);
+        time.Seconds = 29;
+        Assert.Equal(1, ticket.SecondsRemaining);
+        time.Seconds = 30;
+        Assert.Equal(0, ticket.SecondsRemaining);
         await Assert.ThrowsAsync<InvalidOperationException>(() => ticket.ApplyAsync(desktop));
         Assert.Equal(0, desktop.Count);
     }

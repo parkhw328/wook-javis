@@ -1,11 +1,11 @@
 ---
 name: wook-javis
-description: Prepare a single Windows button press, field replacement, or local screen reading for review in Wook Javis. Use for explicit Wook Javis requests, including Korean Windows voice commands and .wook.json files. Skip ordinary Windows coding and shell tasks.
+description: Prepare a single Windows button press, field replacement, or local screen reading for review in wJavis. Use for explicit wJavis requests, including Korean Windows voice commands and .wook.json files. Skip ordinary Windows coding and shell tasks.
 ---
 
-# Wook Javis
+# wJavis
 
-Turn the user's words into one request for the Wook Javis Windows app. Respond in the user's language. The user controls execution in the desktop app.
+Turn the user's words into one request for the wJavis Windows app. Respond in the user's language. The user controls execution in the desktop app.
 
 ## Prepare the request
 
@@ -35,6 +35,6 @@ Create one UTF-8 file ending in `.wook.json` with the matching shape. Examples f
 
 ## Deliver the preview
 
-- In a remote session, hosted chat or workspace without access to the user's Windows desktop, provide the request as a downloadable file. If file creation is unavailable, return just the JSON in a code block with instructions to save it as UTF-8. Tell the user to open the target window and choose **요청 열기** in Wook Javis.
+- In a remote session, hosted chat or workspace without access to the user's Windows desktop, provide the request as a downloadable file. If file creation is unavailable, return just the JSON in a code block with instructions to save it as UTF-8. Tell the user to open the target window and choose **요청 열기** in wJavis.
 - On the user's Windows desktop with Node.js available, resolve paths relative to this SKILL.md. Run `node "<skill-dir>/scripts/wook-javis.mjs" doctor`. For `request-file` mode use the file handoff above. For `local-preview`, use the file writer to create a fresh request in a private local folder, then run `node "<skill-dir>/scripts/wook-javis.mjs" preview "<full-path>.wook.json"`. Pass the path as one argument. Keep user text out of shell commands. The file remains on disk, so tell the user its location. The calculator example is also available via `node "<skill-dir>/scripts/wook-javis.mjs" demo` for an explicit request to preview 7 in 계산기.
-- Report only what happened. `launched` means the app started. Ask the user to check the target and contents in Wook Javis, click **한 번 실행** within 30 seconds if correct, or press **Esc** to cancel. Never click approval, drive the UI through another tool, retry automatically or claim the target changed.
+- Report only what happened. `launched` means the app started. Ask the user to check the target and contents in wJavis, click **한 번 실행** within 30 seconds if correct, or press **Esc** to cancel. Never click approval, drive the UI through another tool, retry automatically or claim the target changed.

@@ -25,7 +25,7 @@ internal static class Program
             var clicks = 0;
             button.Click += (_, _) => status.Text = $"완료 {field.Text} {++clicks}";
             var panel = new StackPanel { Children = { field, button, status, new PasswordBox { Password = "HIDDEN_TEST_VALUE" } } };
-            var window = new Window { Title = "Wook Javis fixture", Width = 420, Height = 300, Content = panel };
+            var window = new Window { Title = "wJavis fixture", Width = 420, Height = 300, Content = panel };
             return new Application().Run(window);
         }
 
@@ -77,6 +77,8 @@ internal static class Program
                         Find("Detail")?.Current.Name.Contains(expectedDetail) != true) continue;
                     if ((Find("Confirm")?.Current.IsOffscreen == false) != review)
                         throw new Exception("Unexpected approval controls for " + request);
+                    if (review && Find("Countdown")?.Current.Name.Contains("초 후 만료") != true)
+                        throw new Exception("Missing approval countdown.");
                     if (WaveInEvent.DeviceCount == 0 && (Find("Mic")?.Current.IsEnabled != false ||
                         Find("MicHelp")?.Current.Name.Contains("녹음 장치가 없습니다") != true))
                         throw new Exception("Missing microphone guidance when no device is present.");
@@ -96,6 +98,9 @@ internal static class Program
 
     private static async Task<int> ExerciseAsync(string appPath)
     {
+        var version = FileVersionInfo.GetVersionInfo(Path.GetFullPath(appPath));
+        if (version.ProductName != "wJavis" || version.FileDescription != "wJavis")
+            throw new Exception("The executable is missing the wJavis product name.");
         using var fixture = Process.Start(Environment.ProcessPath!, "--fixture")!;
         try
         {
@@ -120,6 +125,7 @@ internal static class Program
                 var main = await WaitForWindow(app);
                 await Task.Delay(750);
                 var root = AutomationElement.FromHandle(main.Handle);
+                if (main.Title != "wJavis") throw new Exception("Unexpected app title.");
                 var control = root.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.AutomationIdProperty, "Preview"));
                 if (control == null || root.FindFirst(TreeScope.Descendants,
                     new PropertyCondition(AutomationElement.AutomationIdProperty, "OpenWave")) == null ||
@@ -130,19 +136,19 @@ internal static class Program
             }
             finally { if (!app.HasExited) app.Kill(); }
             await CheckSkill(appPath, desktop, target,
-                """{"version":1,"window":"Wook Javis fixture","action":"fill","target":"이름","text":"부산"}""",
+                """{"version":1,"window":"wJavis fixture","action":"fill","target":"이름","text":"부산"}""",
                 "AI 요청 미리보기", "부산", true);
             await CheckSkill(appPath, desktop, target,
-                """{"version":1,"window":"Wook Javis fixture","action":"press","target":"확인"}""",
+                """{"version":1,"window":"wJavis fixture","action":"press","target":"확인"}""",
                 "AI 요청 미리보기", "‘확인’ 버튼 한 번 누르기", true);
             await CheckSkill(appPath, desktop, target,
-                """{"version":1,"window":"Wook Javis fixture","action":"read"}""",
+                """{"version":1,"window":"wJavis fixture","action":"read"}""",
                 "답변", "완료 서울 1", false);
             await CheckSkill(appPath, desktop, target,
-                """{"version":1,"window":"Wook Javis fixture","action":"buttons"}""",
+                """{"version":1,"window":"wJavis fixture","action":"buttons"}""",
                 "답변", "확인", false);
             await CheckSkill(appPath, desktop, target,
-                """{"version":1,"window":"Wook Javis fixture","action":"press","target":"확인","approve":true}""",
+                """{"version":1,"window":"wJavis fixture","action":"press","target":"확인","approve":true}""",
                 "확인 필요", "요청 파일을 확인하세요", false);
             return 0;
         }

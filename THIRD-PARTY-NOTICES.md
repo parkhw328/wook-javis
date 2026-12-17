@@ -1,6 +1,6 @@
 # Third-party notices
 
-Wook Javis uses the following MIT-licensed components. The Whisper weights are downloaded separately. Freefall is an optional external application and is not bundled.
+wJavis uses the following MIT-licensed components. The Whisper weights are downloaded separately. Freefall is an optional external application and is not bundled.
 
 - [Whisper.net and Whisper.net.Runtime](https://github.com/sandrohanea/whisper.net) — Copyright (c) 2024 sandrohanea
 - [whisper.cpp and ggml](https://github.com/ggml-org/whisper.cpp) — Copyright (c) 2023-2026 The ggml authors

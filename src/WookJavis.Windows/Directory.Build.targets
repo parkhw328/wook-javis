@@ -1,4 +1,11 @@
 <Project>
+  <!-- The cross-platform Core project brings in Whisper binaries for every OS. -->
+  <Target Name="KeepWindowsWhisperRuntime" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(RuntimeIdentifier)' == 'win-x64'">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
+          Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(RelativePath)', '^runtimes[\\/](?!win-x64[\\/])[^\\/]+[\\/][^\\/]*whisper\.(so|dylib|dll)$'))" />
+    </ItemGroup>
+  </Target>
   <Target Name="WindowsPortableContents" AfterTargets="Publish" Condition="'$(RuntimeIdentifier)' == 'win-x64'">
     <ItemGroup>
       <RuntimePackage Include="@(ResolvedRuntimePack)" Condition="'%(ResolvedRuntimePack.NuGetPackageId)' == 'Microsoft.NETCore.App.Runtime.win-x64'"/>

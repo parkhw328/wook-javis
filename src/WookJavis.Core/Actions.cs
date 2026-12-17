@@ -38,6 +38,9 @@ public sealed class Approval(Snapshot snapshot, Plan plan, TimeProvider? time = 
     private readonly long created = (time ?? TimeProvider.System).GetTimestamp();
     private int consumed;
 
+    // The countdown and the final dispatch check share the same monotonic deadline.
+    public int SecondsRemaining => Math.Max(0, (int)Math.Ceiling(30 - clock.GetElapsedTime(created).TotalSeconds));
+
     public static void Check(Item expected, Item? current)
     {
         // IDs displayed to a language model are snapshot-local. Never use them for dispatch.
@@ -58,7 +61,7 @@ public sealed class Approval(Snapshot snapshot, Plan plan, TimeProvider? time = 
 
         cancellation.ThrowIfCancellationRequested();
         var before = desktop.Read(snapshot.Window);
-        if (before.Window != snapshot.Window || clock.GetElapsedTime(created) >= TimeSpan.FromSeconds(30))
+        if (before.Window != snapshot.Window || SecondsRemaining == 0)
             throw new InvalidOperationException("창이 바뀌었거나 30초가 지났습니다. 다시 미리 보세요.");
         Check(target, before.Items.SingleOrDefault(i => i.Identity == target.Identity));
         if (target.Role == Role.Field && target.Value == plan.Replacement)

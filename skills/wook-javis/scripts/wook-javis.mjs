@@ -13,10 +13,15 @@ function localPath(path) {
 
 function findApp() {
   if (process.platform !== 'win32') return null;
-  const exe = process.env.WOOK_JAVIS_EXE ??
-    (process.env.LOCALAPPDATA && join(process.env.LOCALAPPDATA, 'WookJavis', 'WookJavis.exe'));
-  if (!exe || !localPath(exe) || basename(exe).toLowerCase() !== 'wookjavis.exe') return null;
-  return statSync(exe, { throwIfNoEntry: false })?.isFile() ? exe : null;
+  // Preserve explicit overrides, existing installs and the model cache across the rename.
+  const { WOOK_JAVIS_EXE: override, LOCALAPPDATA: root } = process.env;
+  const paths = override !== undefined ? [override] : root ? [
+    join(root, 'wJavis', 'wJavis.exe'),
+    join(root, 'WookJavis', 'wJavis.exe'),
+    join(root, 'WookJavis', 'WookJavis.exe')
+  ] : [];
+  return paths.find(path => localPath(path) && ['wjavis.exe', 'wookjavis.exe'].includes(basename(path).toLowerCase())
+    && statSync(path, { throwIfNoEntry: false })?.isFile()) ?? null;
 }
 
 async function main(args) {
@@ -28,7 +33,7 @@ async function main(args) {
   const demo = command === 'demo' && args.length === 1;
   if (!demo && !(command === 'preview' && file && args.length === 2))
     throw new Error('Usage: node wook-javis.mjs doctor | demo | preview <file.wook.json>');
-  if (!app) throw new Error('Open the .wook.json file in Wook Javis on Windows, or set WOOK_JAVIS_EXE to its installed path.');
+  if (!app) throw new Error('Open the .wook.json file in wJavis on Windows, or set WOOK_JAVIS_EXE to its installed path.');
   const path = demo ? example : resolve(file);
   if (!localPath(path) || !path.toLowerCase().endsWith('.wook.json'))
     throw new Error('Choose a local .wook.json file.');
@@ -44,7 +49,7 @@ async function main(args) {
   });
   await once(child, 'spawn');
   child.unref();
-  return { status: 'launched', pid: child.pid, message: 'Check Wook Javis for the preview or an error.' };
+  return { status: 'launched', pid: child.pid, message: 'Check wJavis for the preview or an error.' };
 }
 
 try {
